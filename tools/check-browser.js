@@ -158,13 +158,16 @@ async function checkPokemonMerch(page) {
   const expectedProducts = [
     '701E13307', '701E13508', '73-10138-101', '701E12644', '701E12216',
     '701-97065', '72-10020-101', '72-10896-101', '72-10169-101', '701E13737',
+    're-ment-terrarium-12-03', 're-ment-terrarium-ex-paldea-04',
+    're-ment-romantic-collection-03', 're-ment-terrarium-14-01',
   ];
-  assert(expectedProducts.every((id) => productIds.includes(id)), 'Pokémon shelf lost an ordered item');
+  assert(productIds.length === expectedProducts.length && expectedProducts.every((id) => productIds.includes(id)), 'Pokémon shelf does not match the public order list');
+  assert((await additions.locator('.pokemon-collection-preview-heading p').textContent()).startsWith(`${productIds.length} additions`), 'Pokémon incoming shelf count is stale');
   assert(new Set(productIds).size === productIds.length, 'Pokémon shelf duplicates an ordered item');
   const allIds = [...ownedIds, ...productIds];
   assert(new Set(allIds).size === allIds.length, 'Pokémon shelf duplicates an item across owned and ordered groups');
   assert(await additions.getAttribute('data-merch-status') === 'on-the-way', 'Pokémon order was incorrectly marked as at home');
-  assert(!/C\$|\$\d|shopping cart|SKU:/i.test(await additions.innerText()), 'Pokémon shelf exposes shopping-cart or price details');
+  assert(!/C\$|\$\d|¥|\bJPY\b|shopping cart|SKU:|order number/i.test(await additions.innerText()), 'Pokémon shelf exposes shopping-cart or receipt details');
   assert(!/photo|picture/i.test(await page.locator('#plush-shelf').innerText()), 'Pokémon inventory still promises collection photos');
   const gifts = page.locator('#pokemon-gifts .gift-batch');
   assert(await gifts.count() === giftShelfData.batches.length, 'Pokémon gift drawer lost a parcel');
@@ -1590,9 +1593,13 @@ async function run() {
       .every((image) => image.complete && image.naturalWidth > 0));
     assert(
       await splatoon.locator('.splatoon-amiibo-figure.is-hand').count() === 25
-        && await splatoon.locator('.splatoon-amiibo-figure.is-incoming').count() === 0
-        && await splatoon.locator('.splatoon-amiibo-figure.is-missing').count() === 4,
-      'Splatoon amiibo physical status totals drifted from 25 at home, none on the way, and 4 on the wishlist',
+        && await splatoon.locator('.splatoon-amiibo-figure.is-missing').count() === 0,
+      'Splatoon amiibo physical statuses drifted from 25 at home and none on the wishlist',
+    );
+    const incomingAmiibo = await splatoon.locator('.splatoon-amiibo-figure.is-incoming strong').allTextContents();
+    assert(
+      incomingAmiibo.join(',') === 'inkling boy — purple,inkling squid — orange,pearl — original,marina — original',
+      'Splatoon cabinet did not keep the four ordered figures separate from figures at home',
     );
     assert(
       await splatoon.locator('.splatoon-amiibo-era[open]').count() === 1
@@ -1601,13 +1608,13 @@ async function run() {
     );
     const amiiboSummary = await splatoon.locator('#splatoon-amiibo-summary').textContent();
     assert(
-      amiiboSummary.includes('25 / 29') && amiiboSummary.includes('86.2%') && amiiboSummary.includes('69 / 76'),
+      amiiboSummary.includes('29 / 29') && amiiboSummary.includes('100%') && amiiboSummary.includes('69 / 76'),
       'Splatoon amiibo summary did not preserve the secured-figure and unlocked-gear totals',
     );
     assert(
-      await splatoon.locator('#splatoon-gear-secured .splatoon-gear-card').count() === 21
-        && await splatoon.locator('#splatoon-gear-missing .splatoon-gear-card').count() === 2
-        && await splatoon.locator('.splatoon-gear-card').count() === 23,
+      await splatoon.locator('#splatoon-gear-secured .splatoon-gear-card').count() === 23
+        && await splatoon.locator('#splatoon-gear-missing .splatoon-gear-card').count() === 0
+        && await splatoon.locator('.splatoon-future-gear').isHidden(),
       'Splatoon gear tracker did not group all 23 unique reward sources correctly',
     );
     const sharedInklingGear = splatoon.locator('[data-gear-source="original inkling girl"]');
@@ -1650,15 +1657,20 @@ async function run() {
     assert(
       await splatoon.locator('.splatoon-collection-meter').nth(0).getAttribute('aria-valuenow') === '69'
         && await splatoon.locator('.splatoon-collection-meter').nth(0).getAttribute('aria-valuemax') === '76'
-        && await splatoon.locator('.splatoon-collection-meter').nth(1).getAttribute('aria-valuenow') === '69',
-      'Splatoon gear progress meters did not retain the 69 acquired and 69 available-source totals',
+        && await splatoon.locator('.splatoon-collection-meter').nth(1).getAttribute('aria-valuenow') === '76',
+      'Splatoon gear progress meters did not distinguish 69 acquired pieces from 76 covered by ordered or at-home figures',
     );
+    for (const [name, total] of [['original pearl', 4], ['original marina', 3]]) {
+      const card = splatoon.locator(`#splatoon-gear-secured [data-gear-source="${name}"]`);
+      assert(
+        await card.evaluate((element) => element.classList.contains('is-incoming'))
+          && await card.locator('.splatoon-gear-card-heading b').textContent() === `0 / ${total}`
+          && await card.locator('.splatoon-gear-pieces .is-obtained').count() === 0,
+        `Splatoon gear tracker incorrectly marked gifts from incoming ${name} as acquired`,
+      );
+    }
     assert(
-      await splatoon.locator('#splatoon-gear-missing .is-obtained').count() === 0,
-      'Splatoon reward update incorrectly marked wishlist-only gear as acquired',
-    );
-    assert(
-      await splatoon.locator('#splatoon-gear-secured .splatoon-gear-pieces span:not(.is-obtained)').count() === 0,
+      await splatoon.locator('#splatoon-gear-secured .is-hand .splatoon-gear-pieces span:not(.is-obtained)').count() === 0,
       'Splatoon reward tracker left unacquired pieces in an owned reward set after all headgear was confirmed',
     );
     for (const name of ['original shiver', 'original frye', 'original big man']) {

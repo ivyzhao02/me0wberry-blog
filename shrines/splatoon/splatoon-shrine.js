@@ -149,8 +149,8 @@
         { name: 'callie', status: 'hand' },
         { name: 'marie', status: 'hand' },
         { name: 'inkling girl — lime green', status: 'hand' },
-        { name: 'inkling boy — purple', status: 'missing' },
-        { name: 'inkling squid — orange', status: 'missing' }
+        { name: 'inkling boy — purple', status: 'incoming' },
+        { name: 'inkling squid — orange', status: 'incoming' }
       ]
     },
     {
@@ -163,8 +163,8 @@
         { name: 'inkling girl — neon pink', status: 'hand' },
         { name: 'inkling boy — neon green', status: 'hand' },
         { name: 'inkling squid — neon purple', status: 'hand' },
-        { name: 'pearl — original', status: 'missing' },
-        { name: 'marina — original', status: 'missing' },
+        { name: 'pearl — original', status: 'incoming' },
+        { name: 'marina — original', status: 'incoming' },
         { name: 'octoling girl', status: 'hand' },
         { name: 'octoling boy', status: 'hand' },
         { name: 'octoling octopus', status: 'hand' }
@@ -203,10 +203,10 @@
     }
   ];
 
-  const securedGearGroups = [
+  const gearGroups = [
     { name: 'original inkling girl', figures: 'lime green + orange at home · shared rewards', status: 'hand', obtained: 5, total: 5 },
-    { name: 'original inkling boy', figures: 'blue at home + purple on my wishlist · shared rewards', status: 'hand', obtained: 3, total: 3 },
-    { name: 'original inkling squid', figures: 'green at home + orange on my wishlist · shared rewards', status: 'hand', obtained: 3, total: 3 },
+    { name: 'original inkling boy', figures: 'blue at home + purple on the way · shared rewards', status: 'hand', obtained: 3, total: 3 },
+    { name: 'original inkling squid', figures: 'green at home + orange on the way · shared rewards', status: 'hand', obtained: 3, total: 3 },
     { name: 'callie', figures: 'original figure at home', status: 'hand', obtained: 3, total: 3 },
     { name: 'marie', figures: 'original figure at home', status: 'hand', obtained: 3, total: 3 },
     { name: 'neon pink inkling girl', figures: 'figure at home', status: 'hand', obtained: 5, total: 5 },
@@ -224,12 +224,9 @@
     { name: 'alterna callie', figures: 'alterna figure at home', status: 'hand', obtained: 3, total: 3 },
     { name: 'alterna marie', figures: 'alterna figure at home', status: 'hand', obtained: 3, total: 3 },
     { name: 'side order pearl', figures: 'side order figure at home', status: 'hand', obtained: 3, total: 3 },
-    { name: 'side order marina', figures: 'side order figure at home', status: 'hand', obtained: 3, total: 3 }
-  ];
-
-  const missingGearGroups = [
-    { name: 'original pearl', figures: 'figure on my wishlist', status: 'missing', obtained: 0, total: 4 },
-    { name: 'original marina', figures: 'figure on my wishlist', status: 'missing', obtained: 0, total: 3 }
+    { name: 'side order marina', figures: 'side order figure at home', status: 'hand', obtained: 3, total: 3 },
+    { name: 'original pearl', figures: 'figure on the way', status: 'incoming', obtained: 0, total: 4 },
+    { name: 'original marina', figures: 'figure on the way', status: 'incoming', obtained: 0, total: 3 }
   ];
 
   const raidersOutfits = [
@@ -533,14 +530,16 @@
     const incoming = figures.filter((figure) => figure.status === 'incoming').length;
     const missing = figures.filter((figure) => figure.status === 'missing').length;
     const secured = inHand + incoming;
+    const securedGearGroups = gearGroups.filter((group) => group.status !== 'missing');
+    const missingGearGroups = gearGroups.filter((group) => group.status === 'missing');
     const securedGearTotal = securedGearGroups.reduce((total, group) => total + group.total, 0);
     const missingGearTotal = missingGearGroups.reduce((total, group) => total + group.total, 0);
     const allGearTotal = securedGearTotal + missingGearTotal;
-    const gearObtained = [...securedGearGroups, ...missingGearGroups]
-      .reduce((total, group) => total + group.obtained, 0);
+    const gearObtained = gearGroups.reduce((total, group) => total + group.obtained, 0);
+    const gearRemaining = allGearTotal - gearObtained;
 
     const summaryItems = [
-      { label: `home + on the way · ${(secured / figures.length * 100).toFixed(1)}%`, value: `${secured} / ${figures.length}`, className: 'is-secured' },
+      { label: `home + on the way · ${Number((secured / figures.length * 100).toFixed(1))}%`, value: `${secured} / ${figures.length}`, className: 'is-secured' },
       { label: statusLabels.hand, value: inHand, className: 'is-hand' },
       { label: statusLabels.incoming, value: incoming, className: 'is-incoming' },
       { label: statusLabels.missing, value: missing, className: 'is-missing' },
@@ -560,11 +559,13 @@
 
     erasContainer.replaceChildren(...amiiboEras.map(makeAmiiboEra));
     gearOverview.replaceChildren(
-      makeCollectionMeter('gear gifts acquired', gearObtained, allGearTotal, 'all my amiibo reward sets complete · original pearl + marina gifts still on my wishlist ♡'),
+      makeCollectionMeter('gear gifts acquired', gearObtained, allGearTotal,
+        gearRemaining ? `${gearRemaining} gear gifts still to unlock ♡` : 'all gear gifts acquired ♡'),
       makeCollectionMeter('gifts i can acquire', securedGearTotal, allGearTotal, `the figures at home + on the way can give me ${securedGearTotal} unique gear pieces`)
     );
     securedGearContainer.replaceChildren(...securedGearGroups.map(makeGearCard));
     missingGearContainer.replaceChildren(...missingGearGroups.map(makeGearCard));
+    missingGearContainer.closest('details').hidden = missingGearGroups.length === 0;
     raidersContainer.replaceChildren(...raidersOutfits.map(makeRaidersOutfit));
 
     const indexStatus = document.getElementById('splatoon-amiibo-index-status');
