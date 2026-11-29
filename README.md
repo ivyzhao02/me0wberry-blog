@@ -34,6 +34,8 @@ Post Studio's recommended image option converts new JPEG/PNG/WebP uploads to qua
 - `/archive/` provides category browsing and keyword search; `/rss/` is the browser-friendly reader, while `/feed.xml` remains the complete subscription feed with a fallback view from `/feed.xsl`.
 - `/404.html` gives lost links a themed route back to the Welcome screen or desktop.
 
+Keep the public changelog in `system/index.html` focused on what visitors can see, read, or use. Group related changes, keep relevant creator credits, and leave out unpublished material, plans, and routine internal maintenance. Update the month's displayed count when entries are added or combined.
+
 Visitor desktop skins are selected in `/system/` and saved in the browser. New public pages should load `theme-loader.js` before the main stylesheet and `themes.css` after it; Post Studio adds both files to future posts automatically.
 
 The fixed-choice poll below `/now/` uses anonymous shared counters from CounterAPI. Its visible month and `data-poll-id` are generated from the latest Now post date, so publishing a new monthly Now entry creates a fresh result set while preserving older totals.
