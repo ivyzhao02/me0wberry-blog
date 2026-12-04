@@ -1,5 +1,21 @@
 [
   {
+    "title": "2026 wrapped !",
+    "date": "december 2026",
+    "file": "posts/music/2026-12-03-2026-wrapped.html",
+    "slug": "2026-wrapped",
+    "images": [
+      "wrapped-01-summary.webp",
+      "wrapped-02-top-albums.webp",
+      "wrapped-03-sound-status.webp",
+      "wrapped-04-top-artists.webp",
+      "wrapped-05-top-genres.webp",
+      "wrapped-06-top-songs.webp",
+      "wrapped-07-listening-age.webp",
+      "wrapped-08-audio-twin.webp"
+    ]
+  },
+  {
     "title": "october update",
     "date": "november 2026",
     "file": "posts/music/2026-11-01-october-update.html",
