@@ -1365,10 +1365,32 @@ async function run() {
       (await earlierShinyArchive.locator('.shrine-carousel-status').textContent()).trim() === '31 / 31',
       'shared shrine carousel did not loop from the first slide to the last',
     );
+    const trainerCard = pokemonShrine.locator('#trainer-card');
+    const trainerDrawer = trainerCard.locator('details');
+    assert(await trainerCard.getByRole('link', { name: /NoodlesXL/ }).getAttribute('href') === 'https://vgen.co/r_ramenoodles', 'trainer card credit is missing');
+    await trainerDrawer.locator('summary').click();
+    for (const motion of ['walk', 'throw']) {
+      const sprite = trainerDrawer.locator(`#trainer-${motion}`);
+      const still = await sprite.getAttribute('src');
+      assert(still.includes('-still-'), `${motion} sprite started playing without input`);
+      await trainerDrawer.getByRole('button', { name: `play ${motion}` }).click();
+      assert(await sprite.getAttribute('src') === await sprite.getAttribute('data-motion-src'), `${motion} sprite did not start`);
+      await sprite.evaluate((image) => image.decode());
+      await trainerDrawer.getByRole('button', { name: `stop ${motion}` }).click();
+      assert(await sprite.getAttribute('src') === still, `${motion} sprite did not return to its still`);
+    }
+    await trainerDrawer.getByRole('button', { name: 'play walk' }).click();
+    await trainerDrawer.locator('summary').click();
+    await pokemonShrine.waitForFunction(() => document.querySelector('[data-trainer-motion="walk"]').textContent === 'play walk');
+    await trainerDrawer.locator('summary').click();
+    assert(await trainerDrawer.getByRole('button', { name: 'play walk' }).isVisible(), 'closing the trainer drawer did not stop its animation');
     await pokemonShrine.close();
 
     const mobilePokemonShrine = await openCheckedPage(browser, `${baseUrl}/shrines/pokemon/`, { width: 390, height: 844 });
     assert(await mobilePokemonShrine.locator('.shrine-header-reservation').isHidden(), 'mobile Pokémon shrine kept its secondary reserved artwork frame');
+    const mobileTrainer = mobilePokemonShrine.locator('#trainer-card');
+    await mobileTrainer.locator('summary').click();
+    assert(await mobileTrainer.evaluate((section) => section.scrollWidth <= section.clientWidth), 'mobile trainer display overflowed');
     await checkPokemonMerch(mobilePokemonShrine);
     await mobilePokemonShrine.close();
 

@@ -40,6 +40,10 @@ function validateCollection(collection, root) {
     if (typeof work.artist?.name !== 'string' || !work.artist.name.trim()) {
       throw new Error(`Persona ${work.id} needs an artist credit.`);
     }
+    if (work.shrinePath !== undefined && (typeof work.shrinePath !== 'string'
+      || !/^shrines\/[a-z0-9-]+\/index\.html#[a-z0-9-]+$/.test(work.shrinePath))) {
+      throw new Error(`Persona ${work.id} needs a local shrine section link.`);
+    }
     for (const url of [work.artist.url, work.showcaseUrl].filter((value) => value !== undefined)) {
       let parsed;
       try { parsed = new URL(url); } catch { /* Report one actionable validation error below. */ }
@@ -61,6 +65,7 @@ function renderCollection(collection, root) {
     ? `<a class="persona-artist" href="${escapeHtml(work.artist.url)}" target="_blank" rel="noopener">${escapeHtml(work.artist.name)} ↗</a>`
     : `<span class="persona-artist">${escapeHtml(work.artist.name)}</span>`;
   const image = (work, lazy = false) => `<img src="../${escapeHtml(work.image)}" alt="${escapeHtml(work.alt)}" width="${work.width}" height="${work.height}"${lazy ? ' loading="lazy"' : ''} decoding="async">`;
+  const shrineLink = (work, className) => `<a class="${className}" href="../${escapeHtml(work.shrinePath)}">see in the shrine ↗</a>`;
   const count = collection.works.length;
   const openLink = `href="../${escapeHtml(featured.image)}" data-persona-open="${featured.id}"`;
   return [
@@ -84,6 +89,7 @@ function renderCollection(collection, root) {
     '                <div class="persona-piece-actions">',
     `                  <a class="pixel-btn" ${openLink}>enlarge artwork ↗</a>`,
     ...(featured.showcaseUrl ? [`                  <a class="pixel-btn" href="${escapeHtml(featured.showcaseUrl)}" target="_blank" rel="noopener">artist showcase ↗</a>`] : []),
+    ...(featured.shrinePath ? [`                  ${shrineLink(featured, 'pixel-btn')}`] : []),
     '                </div>',
     '              </div>',
     '            </article>',
@@ -101,6 +107,7 @@ function renderCollection(collection, root) {
       '                </a>',
       `                <span class="persona-collection-credit">art by ${artistLink(work)}</span>`,
       ...(work.showcaseUrl ? [`                <a class="persona-showcase" href="${escapeHtml(work.showcaseUrl)}" target="_blank" rel="noopener">artist showcase ↗</a>`] : []),
+      ...(work.shrinePath ? [`                ${shrineLink(work, 'persona-showcase')}`] : []),
       '              </li>',
     ].join('\n')),
     '            </ul>',

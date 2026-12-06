@@ -777,6 +777,53 @@ a.shrine-cabinet-card:hover {
   text-align: right;
 }
 
+.pokemon-trainer-art {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 8px;
+}
+
+.pokemon-trainer-art figure {
+  min-width: 0;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--theme-border, rgba(150,180,135,0.36));
+  border-radius: 12px;
+  background: var(--theme-control-bg, rgba(255,255,255,0.42));
+}
+
+.pokemon-trainer-art img {
+  display: block;
+  width: 100%;
+  height: clamp(116px, 22vw, 220px);
+  object-fit: contain;
+  object-position: center bottom;
+  image-rendering: pixelated;
+}
+
+.pokemon-trainer-art figcaption {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
+.pokemon-trainer-art button[hidden] { display: none; }
+.pokemon-trainer-drawer .pokemon-trainer-art { margin: 8px 0; }
+.pokemon-trainer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 8px;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+}
+
 .pokemon-shiny-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

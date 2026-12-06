@@ -50,6 +50,24 @@
       }
     },
     {
+      "id": "pokemon-trainer",
+      "title": "pokémon trainer sprites",
+      "kind": "commission",
+      "view": "trainer portrait",
+      "date": "2026-12",
+      "description": "a pixel-art trainer version of me by NoodlesXL, with the VS portrait and battle and walking animations in the pokémon room ♡",
+      "image": "images/persona/me0wberry-pokemon-trainer-noodlesxl.webp",
+      "width": 320,
+      "height": 400,
+      "alt": "Pixel-art me0wberry in a pink cardigan and green skirt, raising one arm and one foot in a trainer pose.",
+      "artist": {
+        "name": "NoodlesXL",
+        "url": "https://vgen.co/r_ramenoodles"
+      },
+      "showcaseUrl": "https://vgen.co/r_ramenoodles/portfolio/showcase/me0wberry-s-pokemon-trainer-sprites/b990a3b9-a3d7-4681-a660-9a83a95d43fa",
+      "shrinePath": "shrines/pokemon/index.html#trainer-card"
+    },
+    {
       "id": "minecraft-skin",
       "title": "minecraft skin",
       "kind": "commission",

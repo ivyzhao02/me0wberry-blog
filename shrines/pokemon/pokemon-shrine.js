@@ -37,6 +37,25 @@
   }
   renderRelatedPosts();
 
+  document.querySelectorAll('[data-trainer-motion]').forEach((button) => {
+    const sprite = document.getElementById(button.getAttribute('aria-controls'));
+    if (!sprite?.dataset.motionSrc) return;
+    const still = sprite.getAttribute('src');
+    const motion = sprite.dataset.motionSrc;
+    const label = button.dataset.trainerMotion;
+    let playing = false;
+    const setPlaying = (value) => {
+      playing = value;
+      sprite.src = value ? motion : still;
+      button.textContent = `${value ? 'stop' : 'play'} ${label}`;
+    };
+    button.hidden = false;
+    button.addEventListener('click', () => setPlaying(!playing));
+    button.closest('details')?.addEventListener('toggle', (event) => {
+      if (!event.currentTarget.open && playing) setPlaying(false);
+    });
+  });
+
   const newShinies = [
     ['froakie', '../../images/games/img-7184.webp', 'pokémon go'],
     ['latios', '../../images/games/img-7185.webp', 'pokémon go'],

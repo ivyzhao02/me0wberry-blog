@@ -17,6 +17,13 @@ test('published Persona artwork validates and includes its credit in static HTML
   assert.match(html, /kailynvrse/);
 });
 
+test('the trainer work links to its credited shrine display', () => {
+  const html = renderCollection(published, path.resolve(__dirname, '..'));
+  const trainer = html.slice(html.indexOf('id="work-pokemon-trainer"')).split('</li>')[0];
+  assert.match(trainer, /art by <a class="persona-artist" href="https:\/\/vgen\.co\/r_ramenoodles"/);
+  assert.match(trainer, /href="\.\.\/shrines\/pokemon\/index\.html#trainer-card"/);
+});
+
 test('the reference sheet is an optimized, uncropped export without private image metadata', async () => {
   const sharp = require('sharp');
   const fs = require('node:fs');
@@ -108,6 +115,7 @@ test('unknown features, duplicate ids, unsafe paths and missing credits fail the
     (value) => { value.works[0].artist.name = ''; },
     (value) => { value.works[0].artist.url = 'javascript:alert(1)'; },
     (value) => { value.works[0].showcaseUrl = 'http://example.com'; },
+    (value) => { value.works[0].shrinePath = 'shrines/../private/index.html#artwork'; },
     (value) => { value.works[0].date = '2026-13'; },
     (value) => { value.works[0].width = 0; },
     (value) => { value.works[0].alt = ''; },
