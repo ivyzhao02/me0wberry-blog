@@ -1248,6 +1248,19 @@ a.toybox-resource-card:hover {
 .persona-showcase { display: inline-block; margin-left: 12px; font-size: var(--text-small); line-height: var(--leading-small); }
 .persona-artist { color: var(--heading); }
 
+.persona-expression-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); max-width: 860px; }
+.persona-expression-list .persona-collection-open { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+.persona-expression-list .persona-collection-open img { grid-column: 1 / -1; display: block; width: 100%; height: auto; aspect-ratio: 1; }
+.persona-expression-post { max-width: 860px; margin-top: 12px; padding: 16px; border: 1px dashed var(--theme-border, rgba(150,180,135,0.46)); border-radius: 14px; background: var(--theme-control-bg, rgba(255,255,255,0.4)); }
+.persona-instagram-posts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 8px 16px; }
+.persona-instagram-card { min-width: 0; margin-top: 10px; }
+.persona-instagram-post-title { color: var(--heading); font-family: var(--font-heading); font-weight: 700; font-size: var(--text-subheading); }
+.persona-expression-post-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; }
+.persona-expression-post-actions .pixel-btn { margin: 0; cursor: pointer; }
+.persona-expression-post-actions [hidden] { display: none; }
+.persona-expression-post-note { margin-top: 6px; color: var(--muted); font-size: var(--text-small); }
+.persona-instagram-frame iframe { display: block; width: min(100%, 400px); height: 752px; margin-top: 12px; border: 0; border-radius: 10px; background: var(--cream); }
+
 .persona-art-dialog {
   width: min(1100px, calc(100vw - 32px));
   max-width: none;

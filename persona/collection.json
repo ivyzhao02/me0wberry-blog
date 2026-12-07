@@ -1,5 +1,6 @@
 {
   "featured": "character-reference",
+  "expressionPost": "https://www.instagram.com/p/DgqXd3TmFca/",
   "works": [
     {
       "id": "character-reference",
@@ -15,7 +16,11 @@
       "artist": {
         "name": "kailynvrse",
         "url": "https://www.instagram.com/kailynvrse"
-      }
+      },
+      "instagramPosts": [
+        { "title": "character reference post", "url": "https://www.instagram.com/p/Df-Jsypm_ur/" },
+        { "title": "character reference reel", "url": "https://www.instagram.com/reel/Df5hk1gho8h/" }
+      ]
     },
     {
       "id": "full-body",
@@ -83,6 +88,102 @@
         "url": "https://vgen.co/yoursleepywitch"
       },
       "showcaseUrl": "https://vgen.co/yoursleepywitch/portfolio/showcase/me0wberry-s-minecraft-skin/e3c6efce-e736-4215-8933-168b7fe8b230"
+    },
+    {
+      "id": "expression-friendly",
+      "title": "friendly",
+      "kind": "expression mascot",
+      "view": "friendly expression",
+      "date": "2026-12",
+      "description": "my default face ! a little smile + a handful of pink flowers ♡",
+      "image": "images/persona/me0wberry-expression-neutral-kailynvrse.webp",
+      "width": 1200,
+      "height": 1200,
+      "alt": "Chibi me0wberry smiling with her cheek resting in one hand, surrounded by pink flowers.",
+      "artist": {
+        "name": "kailynvrse",
+        "url": "https://www.instagram.com/kailynvrse"
+      }
+    },
+    {
+      "id": "expression-excited",
+      "title": "excited",
+      "kind": "expression mascot",
+      "view": "excited expression",
+      "date": "2026-12",
+      "description": "when the good news deserves a little round of applause !",
+      "image": "images/persona/me0wberry-expression-excited-kailynvrse.webp",
+      "width": 1200,
+      "height": 1200,
+      "alt": "Chibi me0wberry clapping with a wide smile and closed eyes, with golden rays around her.",
+      "artist": {
+        "name": "kailynvrse",
+        "url": "https://www.instagram.com/kailynvrse"
+      }
+    },
+    {
+      "id": "expression-thoughtful",
+      "title": "thoughtful",
+      "kind": "expression mascot",
+      "view": "thoughtful expression",
+      "date": "2026-12",
+      "description": "one thought turning into three more . . .",
+      "image": "images/persona/me0wberry-expression-thinking-kailynvrse.webp",
+      "width": 1200,
+      "height": 1200,
+      "alt": "Chibi me0wberry looking up and touching one cheek with a finger, surrounded by blue and yellow sparkles.",
+      "artist": {
+        "name": "kailynvrse",
+        "url": "https://www.instagram.com/kailynvrse"
+      }
+    },
+    {
+      "id": "expression-playful",
+      "title": "playful",
+      "kind": "expression mascot",
+      "view": "playful expression",
+      "date": "2026-12",
+      "description": "not even pretending to hold back the grin on this one .",
+      "image": "images/persona/me0wberry-expression-playful-kailynvrse.webp",
+      "width": 1200,
+      "height": 1200,
+      "alt": "Chibi me0wberry grinning with her eyes shut and both fists raised, framed by pink stars and yellow rays.",
+      "artist": {
+        "name": "kailynvrse",
+        "url": "https://www.instagram.com/kailynvrse"
+      }
+    },
+    {
+      "id": "expression-surprised",
+      "title": "surprised",
+      "kind": "expression mascot",
+      "view": "surprised expression",
+      "date": "2026-12",
+      "description": "the little wait , what ? face .",
+      "image": "images/persona/me0wberry-expression-surprised-kailynvrse.webp",
+      "width": 1200,
+      "height": 1200,
+      "alt": "Wide-eyed chibi me0wberry holding both cheeks, with purple lines and blue droplets behind her.",
+      "artist": {
+        "name": "kailynvrse",
+        "url": "https://www.instagram.com/kailynvrse"
+      }
+    },
+    {
+      "id": "expression-concerned",
+      "title": "concerned",
+      "kind": "expression mascot",
+      "view": "concerned expression",
+      "date": "2026-12",
+      "description": "arms crossed , mildly worried , waiting to see how this goes . . .",
+      "image": "images/persona/me0wberry-expression-concerned-kailynvrse.webp",
+      "width": 1200,
+      "height": 1200,
+      "alt": "Chibi me0wberry looking sideways with crossed arms, green swirls, and a leaf.",
+      "artist": {
+        "name": "kailynvrse",
+        "url": "https://www.instagram.com/kailynvrse"
+      }
     }
   ]
 }

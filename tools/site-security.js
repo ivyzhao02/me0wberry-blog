@@ -34,8 +34,11 @@ function scriptHashes(source) {
   return { scripts: [...scripts].sort(), handlers: [...handlers].sort() };
 }
 
-function contentSecurityPolicy(source) {
+function contentSecurityPolicy(source, file) {
   const { scripts, handlers } = scriptHashes(source);
+  const instagramEmbeds = file === 'persona/index.html'
+    ? [...source.matchAll(/data-persona-instagram="(https:\/\/www\.instagram\.com\/(?:p|reel)\/[A-Za-z0-9_-]+\/embed\/)"/g)].map((match) => match[1])
+    : [];
   return [
     "default-src 'self'",
     `script-src 'self' https://www.googletagmanager.com/gtag/js ${scripts.join(' ')}`.trim(),
@@ -45,7 +48,7 @@ function contentSecurityPolicy(source) {
     "img-src 'self' data: https:",
     "media-src 'self'",
     "connect-src 'self' https://counterapi.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.googletagmanager.com https://www.google.com",
-    "frame-src 'self' https://me0wberry.com/gifypet/ https://gamer2810.github.io/steam-miniprofile/ https://open.spotify.com/embed/",
+    ["frame-src 'self' https://me0wberry.com/gifypet/ https://gamer2810.github.io/steam-miniprofile/ https://open.spotify.com/embed/", ...new Set(instagramEmbeds)].join(' '),
     "object-src 'none'",
     /<base\b/i.test(source) ? "base-uri 'self'" : "base-uri 'none'",
     "form-action 'none'",
@@ -53,12 +56,12 @@ function contentSecurityPolicy(source) {
   ].join('; ');
 }
 
-function securePublicHtml(source) {
+function securePublicHtml(source, file) {
   const newline = source.includes('\r\n') ? '\r\n' : '\n';
   const clean = source
     .replace(/\s*<!-- generated-security:start -->[\s\S]*?<!-- generated-security:end -->/g, '')
     .replace(/\s*<meta\b[^>]*\bcharset\s*=\s*["']?utf-8["']?\s*\/?\s*>/gi, '');
-  const policy = contentSecurityPolicy(clean).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const policy = contentSecurityPolicy(clean, file).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   const block = [START, '<meta charset="UTF-8">',
     `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
     '<meta name="referrer" content="no-referrer">',

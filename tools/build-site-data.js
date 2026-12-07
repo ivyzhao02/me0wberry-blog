@@ -467,7 +467,7 @@ function buildSiteData({ write = true } = {}) {
     const file = path.relative(ROOT, filePath).split(path.sep).join('/');
     const generated = generatedHtml.get(file);
     const source = generated ? generated.contents : fs.readFileSync(filePath, 'utf8');
-    const contents = securePublicHtml(versionAssetLinks(linkCopyrightNotice(source, file), file, versionedAssets));
+    const contents = securePublicHtml(versionAssetLinks(linkCopyrightNotice(source, file), file, versionedAssets), file);
     if (generated) generated.contents = contents;
     else outputs.push({ file, contents });
   }

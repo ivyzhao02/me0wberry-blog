@@ -8,7 +8,8 @@ const fixture = () => ({ featured: 'minecraft-skin', works: [structuredClone(pub
 
 test('published Persona artwork validates and includes its credit in static HTML', () => {
   const html = renderCollection(published, path.resolve(__dirname, '..'));
-  assert.ok(html.includes(`collection folder / ${published.works.length} pieces`));
+  const folderCount = published.works.filter((work) => work.kind !== 'expression mascot').length;
+  assert.ok(html.includes(`collection folder / ${folderCount} pieces`));
   assert.match(html, /art by <a class="persona-artist"/);
   assert.match(html, /href="\.\.\/images\/persona\/me0wberry-minecraft-skin-yoursleepywitch.webp"/);
   assert.match(html, /width="960" height="540"/);
@@ -22,6 +23,42 @@ test('the trainer work links to its credited shrine display', () => {
   const trainer = html.slice(html.indexOf('id="work-pokemon-trainer"')).split('</li>')[0];
   assert.match(trainer, /art by <a class="persona-artist" href="https:\/\/vgen\.co\/r_ramenoodles"/);
   assert.match(trainer, /href="\.\.\/shrines\/pokemon\/index\.html#trainer-card"/);
+});
+
+test('Kailyn’s reference posts appear only with the public character sheet', () => {
+  const html = renderCollection(published);
+  const gallery = html.split('id="persona-gallery-title"')[1].split('</section>')[0];
+  const posts = published.works.find((work) => work.id === 'character-reference').instagramPosts;
+  assert.equal(posts.length, 2);
+  for (const { url } of posts) {
+    assert.ok(gallery.includes(`href="${url}"`));
+    assert.ok(gallery.includes(`data-persona-instagram="${url}embed/" hidden`));
+  }
+  assert.doesNotMatch(gallery, /<iframe|<script|[?&](?:gwpx|bqrl)=/);
+});
+
+test('all six mascot expressions are grouped as credited, transparent website exports', async () => {
+  const fs = require('node:fs');
+  const sharp = require('sharp');
+  const root = path.resolve(__dirname, '..');
+  const expressions = published.works.filter((work) => work.kind === 'expression mascot');
+  const html = renderCollection(published, root);
+  const shelf = html.split('aria-labelledby="persona-expression-title"')[1].split('</section>')[0];
+  assert.deepEqual(expressions.map((work) => work.title), ['friendly', 'excited', 'thoughtful', 'playful', 'surprised', 'concerned']);
+  assert.doesNotMatch(shelf, /drive\.google\.com|\.png|HB001-Final/);
+  assert.ok(shelf.includes(`href="${published.expressionPost}"`));
+  assert.ok(shelf.includes(`data-persona-instagram="${published.expressionPost}embed/" hidden`));
+  assert.doesNotMatch(shelf, /<iframe|<script|avpt=/);
+  for (const work of expressions) {
+    const file = path.resolve(root, work.image);
+    const { format, width, height, hasAlpha, exif, icc } = await sharp(file).metadata();
+    assert.deepEqual([format, width, height, hasAlpha], ['webp', 1200, 1200, true]);
+    assert.equal(exif, undefined);
+    assert.equal(icc, undefined);
+    assert.ok(fs.statSync(file).size < 300_000);
+    const card = shelf.split(`id="work-${work.id}"`)[1].split('</li>')[0];
+    assert.match(card, /art by <a class="persona-artist" href="https:\/\/www.instagram.com\/kailynvrse"/);
+  }
 });
 
 test('the reference sheet is an optimized, uncropped export without private image metadata', async () => {
@@ -79,7 +116,7 @@ test('the private reference teaser contains colour only, not a readable sheet or
   assert.ok(section);
   assert.match(section, /private-reference-frosted\.webp/);
   assert.match(section, /info\/index\.html#find-me-title/);
-  assert.doesNotMatch(section, /data-persona-open|drive\.google\.com|data-src=|srcset=|\.png/);
+  assert.doesNotMatch(section, /data-persona-open|drive\.google\.com|data-src=|srcset=|\.png|instagram\.com\/(?:p|reel)\//);
 });
 
 test('new portrait or square pieces can be added without changing the page', () => {
@@ -119,6 +156,8 @@ test('unknown features, duplicate ids, unsafe paths and missing credits fail the
     (value) => { value.works[0].date = '2026-13'; },
     (value) => { value.works[0].width = 0; },
     (value) => { value.works[0].alt = ''; },
+    (value) => { value.expressionPost = 'https://www.instagram.com/p/test/?avpt=tracking'; },
+    (value) => { value.expressionPost = 'https://www.instagram.com.fake/p/test/'; },
     (value) => { value.works = []; },
   ];
   for (const mutate of mutations) {

@@ -39,6 +39,17 @@ test('script hashes match browser-normalized source and entity-decoded event han
   assert.deepEqual(hashed.handlers, [hash("openPanel('panel-bio')")]);
 });
 
+test('the Instagram frame allowance is limited to the Persona post', () => {
+  const { contentSecurityPolicy } = require('./site-security');
+  const embed = 'https://www.instagram.com/p/Test-123/embed/';
+  const source = `<button data-persona-instagram="${embed}">load</button>`;
+  const frameDirective = (policy) => policy.split('; ').find((directive) => directive.startsWith('frame-src'));
+  assert.ok(frameDirective(contentSecurityPolicy(source, 'persona/index.html')).endsWith(` ${embed}`));
+  assert.doesNotMatch(frameDirective(contentSecurityPolicy(source, 'index.html')), /instagram/);
+  assert.doesNotMatch(frameDirective(contentSecurityPolicy('', 'persona/index.html')), /instagram/);
+  assert.doesNotMatch(contentSecurityPolicy(source, 'persona/index.html').split('; ').find((d) => d.startsWith('script-src ')), /instagram/);
+});
+
 test('pasted post HTML cannot introduce executable code, frames, forms or clobbering ids', () => {
   const safe = sanitizePostContent('<script>alert(1)</script><p id="main" onclick="alert(1)">hello <strong>world</strong></p><iframe src="https://example.com"></iframe><form action="https://example.com"><input name="x"></form><svg onload="alert(1)"></svg><img src="x" onerror="alert(1)" alt="photo">');
   assert.match(safe, /<p>hello <strong>world<\/strong><\/p>/);

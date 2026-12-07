@@ -2292,7 +2292,19 @@ async function run() {
     );
     await info.close();
 
-    const persona = await openCheckedPage(browser, `${baseUrl}/persona/`, { width: 1440, height: 900 });
+    const instagramPosts = [
+      ...personaCollection.works.find((work) => work.id === 'character-reference').instagramPosts.map((post) => post.url),
+      personaCollection.expressionPost,
+    ];
+    const embedRequests = [];
+    const interceptInstagram = (page) => page.route(
+      (url) => instagramPosts.some((post) => url.href === `${post}embed/`),
+      (route) => {
+        embedRequests.push(route.request().url());
+        return route.fulfill({ contentType: 'text/html', body: '<title>Instagram fixture</title><p>Expression roulette</p>' });
+      },
+    );
+    const persona = await openCheckedPage(browser, `${baseUrl}/persona/`, { width: 1440, height: 900 }, interceptInstagram);
     assert(
       await persona.locator('.persona-page-panel').evaluate((element) => getComputedStyle(element).position === 'relative'),
       'persona panel is still using floating-window sizing',
@@ -2331,6 +2343,19 @@ async function run() {
       await persona.keyboard.press('Escape');
     }
     assert(await persona.locator('.persona-collection-item').count() === personaCollection.works.length, 'Persona collection count is wrong');
+    const instagramFrame = persona.locator('.persona-instagram-frame iframe');
+    assert(embedRequests.length === 0 && await instagramFrame.count() === 0, 'Instagram was loaded without opt-in');
+    for (const post of instagramPosts) {
+      const instagramToggle = persona.locator(`[data-persona-instagram="${post}embed/"]`);
+      const card = persona.locator('.persona-instagram-card').filter({ has: instagramToggle });
+      assert(await card.locator('a').getAttribute('href') === post, 'Instagram fallback link is missing');
+      await instagramToggle.click();
+      await card.frameLocator('iframe').getByText('Expression roulette').waitFor();
+      assert(embedRequests.at(-1) === `${post}embed/` && await instagramToggle.getAttribute('aria-expanded') === 'true', 'Instagram load control did not open the requested post');
+      assert(await instagramFrame.getAttribute('referrerpolicy') === 'no-referrer', 'Instagram embed lost its referrer policy');
+      await instagramToggle.click();
+      assert(await instagramFrame.count() === 0 && await instagramToggle.getAttribute('aria-expanded') === 'false', 'closing the Instagram post left the player running');
+    }
     const privateShelf = persona.locator('.persona-private-shelf');
     assert(await privateShelf.locator('[data-persona-open], a[href$=".webp"]').count() === 0, 'private reference can open in the artwork viewer');
     assert(await privateShelf.locator('img').getAttribute('src') === '../images/persona/me0wberry-private-reference-frosted.webp', 'private reference loaded something other than its colour teaser');
@@ -2339,12 +2364,24 @@ async function run() {
     assert((await persona.locator('.persona-profile-notes').textContent()).includes('slight wave'), 'general hair guidance is missing');
     await persona.close();
 
-    const mobilePersona = await openCheckedPage(browser, `${baseUrl}/persona/`, { width: 390, height: 844 });
+    const mobilePersona = await openCheckedPage(browser, `${baseUrl}/persona/`, { width: 390, height: 844 }, interceptInstagram);
+    const mobileExpression = mobilePersona.locator('.persona-expression-list img').first();
+    await mobileExpression.scrollIntoViewIfNeeded();
+    assert(await mobileExpression.evaluate(async (image) => {
+      await image.decode();
+      const { width, height } = image.getBoundingClientRect();
+      return width >= 200 && Math.abs(width - height) < 1 && getComputedStyle(image).objectFit === 'contain';
+    }), 'mobile Persona expression is cropped or reduced to a tiny thumbnail');
     assert(await mobilePersona.locator('.persona-reserved-frame').isVisible(), 'mobile Persona continuation shelf lost its reserved artwork frame');
     assert(
       await mobilePersona.locator('#main').evaluate((element) => element.scrollWidth <= element.clientWidth),
       'mobile Persona layout overflowed after adding the continuation shelf',
     );
+    const mobileInstagramToggle = mobilePersona.locator(`[data-persona-instagram="${personaCollection.expressionPost}embed/"]`);
+    await mobileInstagramToggle.click();
+    const mobileInstagramFrame = mobilePersona.locator('#persona-instagram-frame iframe');
+    assert(await mobileInstagramFrame.evaluate((frame) => frame.getBoundingClientRect().right <= innerWidth), 'mobile Instagram embed overflows the viewport');
+    await mobileInstagramToggle.click();
     await mobilePersona.locator('.persona-piece-art').click();
     assert(await mobilePersona.locator('#persona-art-dialog').evaluate((element) => element.open && element.scrollWidth <= element.clientWidth), 'mobile Persona viewer overflowed');
     await mobilePersona.locator('.persona-dialog-zoom').click();

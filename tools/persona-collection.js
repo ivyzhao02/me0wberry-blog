@@ -3,6 +3,9 @@ const path = require('path');
 
 const START = '<!-- generated-persona-collection:start -->';
 const END = '<!-- generated-persona-collection:end -->';
+const isExpression = (work) => work.kind === 'expression mascot';
+const isInstagramPost = (url) => typeof url === 'string'
+  && /^https:\/\/www\.instagram\.com\/(?:p|reel)\/[A-Za-z0-9_-]+\/$/.test(url);
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -13,6 +16,9 @@ function escapeHtml(value) {
 function validateCollection(collection, root) {
   if (!Array.isArray(collection.works) || !collection.works.length) {
     throw new Error('Persona collection needs at least one published work.');
+  }
+  if (collection.expressionPost !== undefined && !isInstagramPost(collection.expressionPost)) {
+    throw new Error('Persona expression post needs a canonical Instagram post URL.');
   }
   const ids = new Set();
   for (const work of collection.works) {
@@ -40,6 +46,10 @@ function validateCollection(collection, root) {
     if (typeof work.artist?.name !== 'string' || !work.artist.name.trim()) {
       throw new Error(`Persona ${work.id} needs an artist credit.`);
     }
+    if (work.instagramPosts !== undefined && (!Array.isArray(work.instagramPosts) || !work.instagramPosts.length
+      || work.instagramPosts.some((post) => typeof post?.title !== 'string' || !post.title.trim() || !isInstagramPost(post.url)))) {
+      throw new Error(`Persona ${work.id} needs titled, canonical Instagram post links.`);
+    }
     if (work.shrinePath !== undefined && (typeof work.shrinePath !== 'string'
       || !/^shrines\/[a-z0-9-]+\/index\.html#[a-z0-9-]+$/.test(work.shrinePath))) {
       throw new Error(`Persona ${work.id} needs a local shrine section link.`);
@@ -66,7 +76,41 @@ function renderCollection(collection, root) {
     : `<span class="persona-artist">${escapeHtml(work.artist.name)}</span>`;
   const image = (work, lazy = false) => `<img src="../${escapeHtml(work.image)}" alt="${escapeHtml(work.alt)}" width="${work.width}" height="${work.height}"${lazy ? ' loading="lazy"' : ''} decoding="async">`;
   const shrineLink = (work, className) => `<a class="${className}" href="../${escapeHtml(work.shrinePath)}">see in the shrine ↗</a>`;
-  const count = collection.works.length;
+  const expressions = collection.works.filter(isExpression);
+  const otherWorks = collection.works.filter((work) => !isExpression(work));
+  const renderInstagram = (post, id) => [
+    '              <div class="persona-instagram-card">',
+    `                <p class="persona-instagram-post-title" id="${id}-title">${escapeHtml(post.title)}</p>`,
+    '                <div class="persona-expression-post-actions">',
+    `                  <button class="pixel-btn" type="button" aria-expanded="false" aria-controls="${id}" aria-describedby="${id}-title" data-persona-instagram="${escapeHtml(post.url)}embed/" hidden>load instagram post</button>`,
+    `                  <a href="${escapeHtml(post.url)}" aria-describedby="${id}-title" target="_blank" rel="noopener noreferrer">open on instagram ↗</a>`,
+    '                </div>',
+    '                <p class="persona-expression-post-note" data-persona-instagram-note hidden>loading this post connects to instagram .</p>',
+    `                <div class="persona-instagram-frame" id="${id}" data-frame-title="${escapeHtml(post.title)} by ${escapeHtml(post.artist)} on Instagram" hidden></div>`,
+    '              </div>',
+  ].join('\n');
+  const renderArtistPosts = (work) => work.instagramPosts ? [
+    '            <div class="persona-expression-post">',
+    `              <p>more from ${artistLink(work)} about this piece :</p>`,
+    '              <div class="persona-instagram-posts">',
+    ...work.instagramPosts.map((post, index) => renderInstagram({ ...post, artist: work.artist.name }, `persona-${work.id}-post-${index + 1}`)),
+    '              </div>',
+    '            </div>',
+  ] : [];
+  const renderWork = (work) => [
+    `              <li class="persona-collection-item" id="work-${work.id}" data-persona-description="${escapeHtml(work.description)}">`,
+    `                <a class="persona-collection-open" href="../${escapeHtml(work.image)}" data-persona-open="${work.id}">`,
+    `                  ${image(work, true)}`,
+    `                  <span><strong class="persona-collection-title">${escapeHtml(work.title)}</strong><span class="persona-collection-date">${escapeHtml(work.kind)} / <time datetime="${work.date}">${dateLabel(work.date)}</time></span></span>`,
+    '                  <span class="persona-collection-arrow" aria-hidden="true">↗</span>',
+    '                </a>',
+    `                <span class="persona-collection-credit">art by ${artistLink(work)}</span>`,
+    ...(work.showcaseUrl ? [`                <a class="persona-showcase" href="${escapeHtml(work.showcaseUrl)}" target="_blank" rel="noopener">artist showcase ↗</a>`] : []),
+    ...(work.shrinePath ? [`                ${shrineLink(work, 'persona-showcase')}`] : []),
+    ...(work.id === featured.id ? [] : renderArtistPosts(work)),
+    '              </li>',
+  ].join('\n');
+  const count = otherWorks.length;
   const openLink = `href="../${escapeHtml(featured.image)}" data-persona-open="${featured.id}"`;
   return [
     START,
@@ -93,25 +137,30 @@ function renderCollection(collection, root) {
     '                </div>',
     '              </div>',
     '            </article>',
+    ...renderArtistPosts(featured),
     '          </section>',
     '          <section class="persona-collection" aria-labelledby="persona-collection-title">',
     `            <h2 class="persona-section-title" id="persona-collection-title">collection folder / ${count} ${count === 1 ? 'piece' : 'pieces'}</h2>`,
     '            <p class="persona-collection-hint">open a piece for a closer look . artist credits stay with the artwork ♡</p>',
     '            <ul class="persona-collection-list">',
-    ...collection.works.map((work) => [
-      `              <li class="persona-collection-item" id="work-${work.id}" data-persona-description="${escapeHtml(work.description)}">`,
-      `                <a class="persona-collection-open" href="../${escapeHtml(work.image)}" data-persona-open="${work.id}">`,
-      `                  ${image(work, true)}`,
-      `                  <span><strong class="persona-collection-title">${escapeHtml(work.title)}</strong><span class="persona-collection-date">${escapeHtml(work.kind)} / <time datetime="${work.date}">${dateLabel(work.date)}</time></span></span>`,
-      '                  <span class="persona-collection-arrow" aria-hidden="true">↗</span>',
-      '                </a>',
-      `                <span class="persona-collection-credit">art by ${artistLink(work)}</span>`,
-      ...(work.showcaseUrl ? [`                <a class="persona-showcase" href="${escapeHtml(work.showcaseUrl)}" target="_blank" rel="noopener">artist showcase ↗</a>`] : []),
-      ...(work.shrinePath ? [`                ${shrineLink(work, 'persona-showcase')}`] : []),
-      '              </li>',
-    ].join('\n')),
+    ...otherWorks.map(renderWork),
     '            </ul>',
     '          </section>',
+    ...(expressions.length ? [
+      '          <section class="persona-collection" aria-labelledby="persona-expression-title">',
+      `            <h2 class="persona-section-title" id="persona-expression-title">expression mascots / ${expressions.length}</h2>`,
+      '            <p class="persona-collection-hint">tiny me has a lot of feelings ! click a face for a closer look ♡</p>',
+      '            <ul class="persona-collection-list persona-expression-list">',
+      ...expressions.map(renderWork),
+      '            </ul>',
+      ...(collection.expressionPost ? [
+        '            <div class="persona-expression-post">',
+        '              <p>kailynvrse made a little expression roulette ! pause or take a screenshot to see which one you get ♡</p>',
+        renderInstagram({ title: 'which expression are you ?', url: collection.expressionPost, artist: 'kailynvrse' }, 'persona-instagram-frame'),
+        '            </div>',
+      ] : []),
+      '          </section>',
+    ] : []),
     `          ${END}`,
   ].join('\n');
 }

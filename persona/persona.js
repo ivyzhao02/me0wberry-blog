@@ -1,4 +1,30 @@
 (() => {
+  document.querySelectorAll('[data-persona-instagram]').forEach((instagramToggle) => {
+    const instagramContainer = document.getElementById(instagramToggle.getAttribute('aria-controls'));
+    if (!instagramContainer) return;
+    instagramToggle.hidden = false;
+    const note = instagramToggle.closest('.persona-instagram-card').querySelector('[data-persona-instagram-note]');
+    if (note) note.hidden = false;
+    instagramToggle.addEventListener('click', () => {
+      const open = instagramContainer.hidden;
+      instagramToggle.setAttribute('aria-expanded', String(open));
+      instagramToggle.textContent = open ? 'hide instagram post' : 'load instagram post';
+      instagramContainer.hidden = !open;
+      if (!open) {
+        instagramContainer.replaceChildren();
+        return;
+      }
+
+      const frame = document.createElement('iframe');
+      frame.title = instagramContainer.dataset.frameTitle;
+      frame.referrerPolicy = 'no-referrer';
+      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+      frame.allowFullscreen = true;
+      frame.src = instagramToggle.dataset.personaInstagram;
+      instagramContainer.append(frame);
+    });
+  });
+
   const dialog = document.getElementById('persona-art-dialog');
   if (!dialog || typeof dialog.showModal !== 'function') return;
 
