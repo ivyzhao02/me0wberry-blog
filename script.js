@@ -23,7 +23,7 @@ window.me0wberryPageLastEdited = Object.freeze({
   "webgarden/index.html": "2026-10-06T13:28:41-04:00"
 });
 
-﻿    // ── Site Config ──
+    // ── Site Config ──
     const SITE_ROOT = document.currentScript && document.currentScript.dataset.siteRoot;
     function sitePath(value) {
       if (!SITE_ROOT || !value.startsWith('/')) return value;

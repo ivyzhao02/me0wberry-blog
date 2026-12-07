@@ -322,7 +322,8 @@ function buildSourceBundle(files, label) {
   const sections = files.map((file) => {
     const filePath = path.join(ROOT, file);
     if (!fs.existsSync(filePath)) throw new Error(`Missing ${label} source ${file}.`);
-    return fs.readFileSync(filePath, 'utf8').trimEnd();
+    // A source file's BOM becomes a literal character inside a concatenated bundle.
+    return fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '').trimEnd();
   });
   return `${sections.join('\n\n')}\n`;
 }

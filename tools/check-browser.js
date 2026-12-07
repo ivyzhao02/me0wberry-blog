@@ -684,6 +684,19 @@ async function run() {
     await welcome.reload({ waitUntil: 'domcontentloaded' });
     assert(await welcome.locator('[data-passport-progress]').isVisible(), 'completed passport progress is hidden on welcome');
     assert(await welcome.locator('[data-passport-slot].is-stamped').count() === 4, 'passport did not render all saved stamps');
+    assert(await welcome.locator('.welcome-shell').evaluate(async (shell) => {
+      await Promise.all(shell.getAnimations().map((animation) => animation.finished));
+      const { left, right, top, bottom } = shell.getBoundingClientRect();
+      return Math.abs(left + right - innerWidth) <= 2 && Math.abs(top + bottom - innerHeight) <= 2;
+    }), 'desktop welcome layout is not centered with the passport visible');
+    assert(await welcome.evaluate(() => (
+      document.querySelector('.welcome-deco-strawberry').getBoundingClientRect().top
+        >= document.querySelector('.welcome-meta').getBoundingClientRect().bottom
+    )), 'welcome strawberry overlaps the footer links');
+    await welcome.setViewportSize({ width: 1280, height: 420 });
+    await welcome.locator('.welcome-meta a').last().scrollIntoViewIfNeeded();
+    assert(await welcome.evaluate(() => document.body.scrollTop > 0), 'short desktop welcome cannot scroll to the footer');
+    await welcome.setViewportSize({ width: 1280, height: 800 });
     await welcome.locator('[data-passport-reward]').click();
     assert(await welcome.locator('[data-passport-dialog]').evaluate((dialog) => dialog.open), 'passport reward did not open');
     await welcome.locator('[data-passport-envelope]').click();
@@ -709,7 +722,10 @@ async function run() {
     const mobileWelcomeBox = await mobileWelcome.locator('.welcome-window').boundingBox();
     const mobileStickerBox = await mobileWelcome.locator('.welcome-persona-sticker').boundingBox();
     assert(mobileStickerBox.y >= mobileWelcomeBox.y + mobileWelcomeBox.height, 'mobile welcome doodle overlaps the entry actions');
-    assert(await mobileWelcome.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'mobile welcome artwork causes horizontal scrolling');
+    assert(mobileWelcomeBox.x >= 15, 'mobile welcome lost its side gutters');
+    assert(await mobileWelcome.evaluate(() => (
+      document.body.scrollWidth <= document.body.clientWidth && document.documentElement.scrollWidth <= innerWidth
+    )), 'mobile welcome artwork causes horizontal scrolling');
     await mobileWelcome.close();
 
     const searchPosts = JSON.parse(
