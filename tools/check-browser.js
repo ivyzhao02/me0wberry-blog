@@ -111,6 +111,15 @@ async function openCheckedPage(browser, url, viewport, setup) {
   return page;
 }
 
+function recordPetRequests(page) {
+  const pets = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith('/gifypet/pet.html')) pets.push(url.searchParams.get('name'));
+  });
+  return pets;
+}
+
 async function checkCreditedPersona(page, selector, workId) {
   const figure = page.locator(selector);
   const work = personaCollection.works.find((entry) => entry.id === workId);
@@ -744,11 +753,15 @@ async function run() {
     const latestSplatoonTitle = searchPosts.find((post) => (
       /splatoon/i.test(`${post.title || ''} ${post.text || ''}`)
     )).title;
+    let desktopPetRequests;
     const desktop = await openCheckedPage(
       browser,
       `${baseUrl}/?entered=1`,
       { width: 1440, height: 900 },
-      installStaleSearchBundle,
+      async (page) => {
+        desktopPetRequests = recordPetRequests(page);
+        await installStaleSearchBundle(page);
+      },
     );
     assert(
       (await desktop.locator('#latest-games').textContent()).includes(latestGamesTitle),
@@ -921,12 +934,20 @@ async function run() {
     assert(await desktopSpriteNote.isVisible() && await desktop.locator('[data-taskbar-window="sprite-note"]').isVisible(), 'desktop Fidgets could not launch the sprite');
     assert(await desktopSpriteNote.evaluate(note => note.getBoundingClientRect().right < document.getElementById('panel-fidgets').getBoundingClientRect().left), 'sprite covered the Fidgets drawer');
     await desktopSpriteNote.locator('[data-sprite-close]').click();
-    await fidgets.locator('[data-opens="panel-gifypet"]').click();
+    assert(desktopPetRequests.length === 0, 'desktop loaded GifyPets before the pets window opened');
+    await Promise.all([
+      desktop.waitForRequest(/\/gifypet\/pet\.html\?name=Stubby&/),
+      fidgets.locator('[data-opens="panel-gifypet"]').click(),
+    ]);
     const gifypetsPanel = desktop.locator('#panel-gifypet');
     assert(await gifypetsPanel.isVisible() && await fidgets.isVisible(), 'GifyPets did not open alongside Fidgets');
     assert(await gifypetsPanel.locator('[data-gifypet-stage="stubby"]').isVisible(), 'Stubby GifyPet is not the default tab');
     await gifypetsPanel.locator('[data-gifypet-tab="stubby"]').focus();
-    await gifypetsPanel.locator('[data-gifypet-tab="stubby"]').press('ArrowRight');
+    assert(desktopPetRequests.join(',') === 'Stubby', 'opening GifyPets did not load only the default pet');
+    await Promise.all([
+      desktop.waitForRequest(/\/gifypet\/pet\.html\?name=Cactus&/),
+      gifypetsPanel.locator('[data-gifypet-tab="stubby"]').press('ArrowRight'),
+    ]);
     assert(await gifypetsPanel.locator('[data-gifypet-stage="cactus"]').isVisible(), 'Cactus GifyPet tab did not open');
     assert(await gifypetsPanel.locator('[data-gifypet-tab="cactus"]').getAttribute('aria-selected') === 'true', 'GifyPet arrow-key selection did not update tab state');
     await gifypetsPanel.locator('.panel-pin').click();
@@ -949,10 +970,16 @@ async function run() {
     assert(await gifypetsPopup.locator('#popout-title').textContent() === 'gifypets', 'Gifypets popup title is incorrect');
     assert(await gifypetsPopup.locator('#popout-footer-note').textContent() === 'take good care of them ♡', 'Gifypets popup care note is incorrect');
     assert(await gifypetsPopup.locator('[data-popout-gifypet-stage="cactus"]').isVisible(), 'selected GifyPet did not carry into the popup');
+    assert(await gifypetsPopup.locator('[data-popout-gifypet-stage="cactus"] iframe[src]').count() === 1
+      && await gifypetsPopup.locator('[data-popout-gifypet-stage="stubby"] iframe[src]').count() === 0,
+    'Gifypets popup loaded more than the selected pet');
     assert(await gifypetsPanel.locator('[data-popout-indicator="gifypets"]').isVisible(), 'Gifypets panel did not collapse into an indicator');
     await gifypetsPopup.close();
     await desktop.waitForTimeout(500);
     assert(await gifypetsPanel.locator('[data-utility-content="gifypets"]').isVisible(), 'Gifypets panel did not restore after its popup closed');
+    await gifypetsPanel.locator('[data-gifypet-tab="stubby"]').click();
+    await gifypetsPanel.locator('[data-gifypet-tab="cactus"]').click();
+    assert(desktopPetRequests.join(',') === 'Stubby,Cactus', 'desktop GifyPets reloaded a frame after switching tabs or restoring the window');
 
     await desktop.evaluate(() => window.me0wberryPlayer.applyState({
       trackId: 'forever-and',
@@ -1052,7 +1079,9 @@ async function run() {
     await checkCactusLinks(compactFavs);
     await compactFavs.close();
 
-    const mobile = await openCheckedPage(browser, `${baseUrl}/?entered=1`, { width: 390, height: 844 });
+    let mobilePetRequests;
+    const mobile = await openCheckedPage(browser, `${baseUrl}/?entered=1`, { width: 390, height: 844 },
+      (page) => { mobilePetRequests = recordPetRequests(page); });
     await mobile.locator('#sidebar [data-opens="panel-bio"]').click();
     await mobile.locator('#bio-tab-findme').click();
     await checkCreditedPersona(mobile, '#bio-findme .bio-persona-portrait', 'full-body');
@@ -1076,10 +1105,26 @@ async function run() {
     await mobileGifypetsPopup.waitForLoadState('domcontentloaded');
     assert(await mobileGifypetsPopup.locator('body.popout-page').count() === 1, 'mobile Gifypets page is not themed');
     assert(await mobileGifypetsPopup.locator('[data-popout-app="gifypets"]').isVisible(), 'mobile Gifypets content is not visible');
+    assert(await mobileGifypetsPopup.locator('[data-popout-gifypet-stage="stubby"] iframe[src]').count() === 1
+      && await mobileGifypetsPopup.locator('[data-popout-gifypet-stage="cactus"] iframe[src]').count() === 0,
+    'mobile Gifypets popup did not load only its default pet');
+    assert(mobilePetRequests.length === 0, 'mobile loaded GifyPets behind the popup');
     await mobileGifypetsPopup.close();
     await mobile.waitForTimeout(500);
     assert(await mobileFidgets.isVisible(), 'closing the mobile pet window did not return to Fidgets');
     await mobile.locator('#mobile-back').click();
+
+    const blockedPetPopup = await openCheckedPage(browser, `${baseUrl}/?entered=1`, { width: 390, height: 844 },
+      (page) => page.addInitScript(() => { window.open = () => null; }));
+    await blockedPetPopup.locator('#sidebar [data-opens="panel-fidgets"]').click();
+    await Promise.all([
+      blockedPetPopup.waitForRequest(/\/gifypet\/pet\.html\?name=Stubby&/),
+      blockedPetPopup.locator('#panel-fidgets [data-opens="panel-gifypet"]').click(),
+    ]);
+    assert(await blockedPetPopup.locator('#panel-gifypet').isVisible()
+      && await blockedPetPopup.locator('[data-gifypet-stage="cactus"] iframe[src]').count() === 0,
+    'blocked mobile popup did not fall back to the inline active pet');
+    await blockedPetPopup.close();
 
     const [mobilePlayerPopup] = await Promise.all([
       mobile.waitForEvent('popup'),
@@ -1088,6 +1133,8 @@ async function run() {
     await mobilePlayerPopup.waitForLoadState('domcontentloaded');
     assert(await mobilePlayerPopup.locator('body.popout-page').count() === 1, 'mobile player page is not themed');
     assert(await mobilePlayerPopup.locator('#popout-player-playpause').isVisible(), 'mobile popped-out player controls are not visible');
+    assert(await mobilePlayerPopup.evaluate(() => window.me0wberryTrackCatalog?.length > 0), 'player popup did not load its track catalog');
+    assert(await mobilePlayerPopup.locator('[data-popout-app="gifypets"] iframe[src]').count() === 0, 'music popout loaded pet frames');
     await mobilePlayerPopup.close();
     await mobile.waitForTimeout(500);
     await mobile.locator('#sidebar [data-opens="panel-games"]').click();
@@ -2671,6 +2718,23 @@ async function run() {
       'direct-file homepage generated an invalid post link',
     );
     await directFile.close();
+
+    const staticArchive = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });
+    await staticArchive.route(/^https?:\/\//, route => route.abort());
+    const archiveHomeUrl = pathToFileURL(path.join(ROOT, 'archive', 'index.html')).href;
+    const infoUrl = pathToFileURL(path.join(ROOT, 'info', 'index.html')).href;
+    for (const file of ['archive/index.html', 'archive/games/index.html']) {
+      await staticArchive.goto(pathToFileURL(path.join(ROOT, file)).href);
+      assert(await staticArchive.locator('#sidebar-nav .nav-item.active').evaluate(link => link.href) === archiveHomeUrl,
+        `${file}: generated sidebar did not link to the archive landing page without scripts`);
+      assert(await staticArchive.locator('#bottom-taskbar .taskbar-app.is-active').evaluate(link => link.href) === archiveHomeUrl,
+        `${file}: generated taskbar did not keep the archive active without scripts`);
+      await Promise.all([
+        staticArchive.waitForURL(infoUrl),
+        staticArchive.locator('#sidebar-nav a[href$="info/index.html"]').click(),
+      ]);
+    }
+    await staticArchive.close();
 
     const directStuffies = await openCheckedPage(browser, pathToFileURL(path.join(ROOT, 'shrines', 'stuffies', 'index.html')).href, { width: 1000, height: 760 });
     assert(await directStuffies.locator('.stuffies-letter p').count() === 3, 'direct-file Stuffies room lost its story');

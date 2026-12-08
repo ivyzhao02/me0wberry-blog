@@ -13,6 +13,7 @@ Update those existing documents as plans or procedures change rather than adding
 - Create monthly posts with `tools/post-studio/server.js`.
 - Refresh the homepage now panel, `/now/`, archive pages, search data, RSS, and shared CSS/JavaScript bundles with `node tools/build-site-data.js`.
 - Check local links, generated files, image privacy, browser behavior, themes, mobile controls, and direct-file previews with `pnpm check`.
+- Use `pnpm check:fast` for the static and unit checks only. GitHub Actions runs the same checks against committed files on pull requests and pushes to `main`; it does not control Pages deployment. Run the full browser suite locally before pushing.
 - Keep the visual appearance and existing interactions unchanged during maintenance unless something is intentionally being fixed.
 - The build shown in `/system/` is generated as `v0.<repository commit count>` and advances automatically with the next pending commit.
 
@@ -48,6 +49,8 @@ Shared JavaScript adds skip navigation, page landmarks, keyboard-operable tabs a
 Post pages share `post.css`; Post Studio links new posts to the same file so post formatting stays consistent without copying the stylesheet into every page. This file is generated from `styles/05-typography.css` and `styles/60-post.css`; edit those sources, not the generated bundle.
 
 The maintainable shared styles live in `styles/`, and shared browser behavior lives in `scripts/`. The build joins them into the stable public files `style.css` and `script.js`, so existing page paths and loading order do not change. Category archive pages are generated from `tools/templates/archive-category.html` using `tools/site-config.js`; edit those sources rather than individual files under `archive/<category>/`.
+
+Edit `tools/templates/archive-sidebar.html` and `tools/templates/archive-taskbar.html` to change the archive landing page and category navigation together. The build inserts plain HTML and resolves links relative to each page. The archive landing page's content outside those generated markers is still edited in `archive/index.html`.
 
 ## Typography standard
 

@@ -13,7 +13,8 @@ const { versionAssetLinks } = require('./public-assets');
 const ROOT = path.resolve(__dirname, '..');
 const SITE_URL = 'https://me0wberry.com';
 const CATEGORIES = CATEGORY_IDS;
-const ARCHIVE_TEMPLATE = path.join(ROOT, 'tools', 'templates', 'archive-category.html');
+const TEMPLATE_DIR = path.join(__dirname, 'templates');
+const ARCHIVE_TEMPLATE = path.join(TEMPLATE_DIR, 'archive-category.html');
 const STYLE_SOURCES = [
   'styles/05-typography.css',
   'styles/00-welcome.css',
@@ -29,7 +30,7 @@ const SCRIPT_SOURCES = [
   'scripts/02-post-links.js',
   'scripts/05-page-last-edited.js',
   'scripts/10-desktop.js',
-  'scripts/15-player-catalog.js',
+  'data/player-catalog.js',
   'scripts/20-player.js',
   'scripts/25-shrine-carousel.js',
   'scripts/26-credits.js',
@@ -357,6 +358,22 @@ function buildArchiveCategoryPage(category, template) {
   return output;
 }
 
+function archiveChrome(page, source, partials) {
+  const directory = path.posix.dirname(page);
+  const siteRoot = path.posix.relative(directory, '.');
+  const archiveIndex = path.posix.relative(directory, 'archive/index.html');
+  for (const [name, template] of partials) {
+    const start = `<!-- generated-archive-${name}:start -->`;
+    const end = `<!-- generated-archive-${name}:end -->`;
+    const indent = name === 'sidebar' ? '    ' : '  ';
+    const lines = template.replaceAll('{{ROOT}}', siteRoot).replaceAll('{{ARCHIVE_INDEX}}', archiveIndex)
+      .split(/\r?\n/)
+      .map(line => line ? `${indent}${line}` : '');
+    source = replaceMarkedContent(source, start, end, [start, ...lines, `${indent}${end}`].join('\n'), page);
+  }
+  return source;
+}
+
 function repositoryBuildLabel() {
   const countResult = spawnSync('git', ['rev-list', '--count', 'HEAD'], {
     cwd: ROOT,
@@ -397,6 +414,9 @@ function buildSiteData({ write = true } = {}) {
   const pokemonSource = fs.readFileSync(path.join(ROOT, 'shrines', 'pokemon', 'index.html'), 'utf8');
   const giftData = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'gift-shelf.json'), 'utf8'));
   const archiveTemplate = fs.readFileSync(ARCHIVE_TEMPLATE, 'utf8');
+  const archivePartials = ['sidebar', 'taskbar'].map(name => [
+    name, fs.readFileSync(path.join(TEMPLATE_DIR, `archive-${name}.html`), 'utf8').trimEnd(),
+  ]);
   const nowWithEntry = replaceMarkedContent(nowSource, NOW_START, NOW_END, buildNowEntry(latestNow), 'now/index.html');
   const builtNowPage = replaceMarkedContent(
     nowWithEntry,
@@ -452,15 +472,19 @@ function buildSiteData({ write = true } = {}) {
       file: 'system/index.html',
       contents: replaceMarkedContent(systemSource, BUILD_START, BUILD_END, `${BUILD_START}${repositoryBuildLabel()}${BUILD_END}`, 'system/index.html'),
     },
-    ...ARCHIVE_CATEGORIES.map((category) => ({
-      file: `archive/${category.id}/index.html`,
-      contents: buildArchiveCategoryPage(category, archiveTemplate),
-    })),
+    {
+      file: 'archive/index.html',
+      contents: archiveChrome('archive/index.html', fs.readFileSync(path.join(ROOT, 'archive', 'index.html'), 'utf8'), archivePartials),
+    },
+    ...ARCHIVE_CATEGORIES.map((category) => {
+      const file = `archive/${category.id}/index.html`;
+      return { file, contents: archiveChrome(file, buildArchiveCategoryPage(category, archiveTemplate), archivePartials) };
+    }),
   ];
 
   outputs.push({ file: 'robots.txt', contents: ROBOTS_TXT });
   // Keep a new browser policy from being paired with a cached pre-refactor bundle.
-  const versionedAssets = new Map(['script.js', 'style.css', 'post.css', 'persona/companion.css', 'persona/companion.js', 'shrines/shrines.css', 'shrines/stuffies/stuffies.css', 'archive/search.js', 'archive/archive-list.js'].map((file) => {
+  const versionedAssets = new Map(['script.js', 'style.css', 'post.css', 'popout.js', 'data/player-catalog.js', 'persona/companion.css', 'persona/companion.js', 'shrines/shrines.css', 'shrines/stuffies/stuffies.css', 'archive/search.js', 'archive/archive-list.js'].map((file) => {
     const contents = outputs.find((output) => output.file === file)?.contents || fs.readFileSync(path.join(ROOT, file), 'utf8');
     return [file, createHash('sha256').update(contents.replace(/\r\n?/g, '\n')).digest('hex').slice(0, 12)];
   }));

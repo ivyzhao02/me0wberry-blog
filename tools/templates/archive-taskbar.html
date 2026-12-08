@@ -1,0 +1,28 @@
+<div id="bottom-taskbar" aria-label="desktop taskbar">
+  <div class="taskbar-inner">
+    <a class="taskbar-start" href="{{ROOT}}/index.html" title="start">
+      <img class="taskbar-start-icon" src="{{ROOT}}/images/ui-icons/favs.png" alt="" aria-hidden="true">
+    </a>
+    <div class="taskbar-pinned" aria-label="quick launch">
+      <a class="taskbar-app" href="{{ROOT}}/index.html" title="home">
+        <img class="taskbar-icon-img" src="{{ROOT}}/images/ui-icons/home.png" alt="" aria-hidden="true">
+      </a>
+      <a class="taskbar-app" href="{{ROOT}}/now/index.html" title="now">
+        <img class="taskbar-icon-img" src="{{ROOT}}/images/ui-icons/lately.png" alt="" aria-hidden="true">
+      </a>
+      <a class="taskbar-app" href="{{ROOT}}/info/index.html" title="info">
+        <img class="taskbar-icon-img" src="{{ROOT}}/images/ui-icons/info.png" alt="" aria-hidden="true">
+      </a>
+      <a class="taskbar-app is-active" href="{{ARCHIVE_INDEX}}" title="archive">
+        <img class="taskbar-icon-img" src="{{ROOT}}/images/ui-icons/archive.png" alt="" aria-hidden="true">
+      </a>
+      <button class="taskbar-app" data-opens="panel-player" onclick="openPanel('panel-player')" title="player">
+        <img class="taskbar-icon-img" src="{{ROOT}}/images/ui-icons/player.png" alt="" aria-hidden="true">
+      </button>
+      <button class="taskbar-app" type="button" onclick="surpriseMe()" title="surprise me" aria-label="open something random from the site">
+        <span class="surprise-icon" aria-hidden="true">✦</span>
+      </button>
+    </div>
+    <div id="taskbar-open-apps" class="taskbar-open-apps" aria-label="open windows"></div>
+  </div>
+</div>

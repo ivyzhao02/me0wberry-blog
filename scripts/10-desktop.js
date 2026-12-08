@@ -253,6 +253,7 @@
 
       if (options.open !== false) {
         panel.classList.add('open');
+        if (kind === 'gifypets') loadActiveGifypet(panel);
         positionUtilityPanel(panel, {
           width: meta.width,
           rightOffset: meta.rightOffset,
@@ -331,6 +332,11 @@
 
     window.me0wberryDockUtility = dockUtilityPopout;
 
+    function loadActiveGifypet(panel) {
+      const frame = panel.querySelector('[data-gifypet-stage].is-active iframe[data-src]:not([src])');
+      if (frame) frame.src = frame.dataset.src;
+    }
+
     function showGifypet(pet) {
       const panel = document.getElementById('panel-gifypet');
       if (!panel) return;
@@ -346,6 +352,7 @@
         stage.classList.toggle('is-active', isActive);
         stage.hidden = !isActive;
       });
+      if (panel.matches('.open:not(.is-popped-out)')) loadActiveGifypet(panel);
     }
 
     function openGifypetPanel(pet = 'stubby') {
@@ -363,15 +370,15 @@
         return;
       }
 
-      showGifypet(pet);
-
       if (isMobileViewport()) {
+        showGifypet(pet);
         openPanel('panel-gifypet');
         return;
       }
 
       closeTransientPanels({ keepGifypets: true, keepFidgets: true });
       panel.classList.add('open');
+      showGifypet(pet);
       bringToFront(panel);
       positionUtilityPanel(panel, {
         width: 370,
@@ -420,6 +427,7 @@
         if (utilityKind && popoutUtility(utilityKind)) return;
         document.querySelectorAll('.panel').forEach(p => p.classList.remove('open'));
         panel.classList.add('open');
+        if (isGifypetPanel(panel)) loadActiveGifypet(panel);
         document.body.classList.add('mobile-panel');
         updateTaskbar();
         return;
@@ -445,6 +453,7 @@
         }
       }
       panel.classList.add('open');
+      if (isGifypetPanel(panel)) loadActiveGifypet(panel);
       bringToFront(panel);
       updateTaskbar();
 

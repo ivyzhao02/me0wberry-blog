@@ -22,7 +22,12 @@
       tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
     });
     document.querySelectorAll('[data-popout-gifypet-stage]').forEach(stage => {
-      stage.classList.toggle('is-active', stage.dataset.popoutGifypetStage === pet);
+      const isActive = stage.dataset.popoutGifypetStage === pet;
+      stage.classList.toggle('is-active', isActive);
+      if (isActive) {
+        const frame = stage.querySelector('iframe[data-src]:not([src])');
+        if (frame) frame.src = frame.dataset.src;
+      }
     });
   }
 
@@ -30,7 +35,9 @@
     tab.addEventListener('click', () => showGifypet(tab.dataset.popoutGifypetTab));
   });
   window.me0wberryShowGifypet = showGifypet;
-  showGifypet(new URLSearchParams(window.location.search).get('pet') === 'cactus' ? 'cactus' : 'stubby');
+  if (activeApp === 'gifypets') {
+    showGifypet(new URLSearchParams(window.location.search).get('pet') === 'cactus' ? 'cactus' : 'stubby');
+  }
 
   function resolveTrackSource(source) {
     if (!source.startsWith('/')) return source;

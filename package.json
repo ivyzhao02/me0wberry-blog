@@ -4,9 +4,11 @@
   "scripts": {
     "build": "node tools/build-site-data.js",
     "build:league": "node tools/build-league-collection.js",
-    "check": "node tools/check-site.js && node --test tools/persona-collection.test.js tools/gift-shelf.test.js tools/site-security.test.js tools/typography.test.js tools/post-studio/auth.test.js && node tools/check-browser.js",
+    "check": "npm run check:fast && npm run check:browser",
+    "check:fast": "npm run check:site && npm run check:unit",
     "check:security": "node --test tools/site-security.test.js tools/post-studio/auth.test.js && pnpm audit",
     "check:site": "node tools/check-site.js",
+    "check:unit": "node --test tools/persona-collection.test.js tools/gift-shelf.test.js tools/site-security.test.js tools/typography.test.js tools/post-studio/auth.test.js",
     "check:studio": "node --test tools/post-studio/auth.test.js",
     "check:browser": "node tools/check-browser.js"
   },

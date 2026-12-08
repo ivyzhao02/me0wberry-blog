@@ -86,10 +86,10 @@ const publicHtmlIds = new Map([...publicHtmlSources].map(([file, source]) => [
   file,
   new Set([...source.replace(/<!--[\s\S]*?-->/g, '').matchAll(/\bid=["']([^"']+)["']/gi)].map(match => match[1])),
 ]));
-const trackCatalogSource = fs.readFileSync(path.join(ROOT, 'scripts', '15-player-catalog.js'), 'utf8');
+const trackCatalogSource = fs.readFileSync(path.join(ROOT, 'data', 'player-catalog.js'), 'utf8');
 const expectedTrackCount = [...trackCatalogSource.matchAll(/\{\s*id:\s*["'][^"']+["']/g)].length;
 
-if (!expectedTrackCount) errors.push('scripts/15-player-catalog.js: no player tracks were found');
+if (!expectedTrackCount) errors.push('data/player-catalog.js: no player tracks were found');
 
 function checkFragmentReference(sourceFile, reference) {
   const hashIndex = reference.indexOf('#');

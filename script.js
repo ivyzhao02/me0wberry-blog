@@ -617,6 +617,7 @@ window.me0wberryPageLastEdited = Object.freeze({
 
       if (options.open !== false) {
         panel.classList.add('open');
+        if (kind === 'gifypets') loadActiveGifypet(panel);
         positionUtilityPanel(panel, {
           width: meta.width,
           rightOffset: meta.rightOffset,
@@ -695,6 +696,11 @@ window.me0wberryPageLastEdited = Object.freeze({
 
     window.me0wberryDockUtility = dockUtilityPopout;
 
+    function loadActiveGifypet(panel) {
+      const frame = panel.querySelector('[data-gifypet-stage].is-active iframe[data-src]:not([src])');
+      if (frame) frame.src = frame.dataset.src;
+    }
+
     function showGifypet(pet) {
       const panel = document.getElementById('panel-gifypet');
       if (!panel) return;
@@ -710,6 +716,7 @@ window.me0wberryPageLastEdited = Object.freeze({
         stage.classList.toggle('is-active', isActive);
         stage.hidden = !isActive;
       });
+      if (panel.matches('.open:not(.is-popped-out)')) loadActiveGifypet(panel);
     }
 
     function openGifypetPanel(pet = 'stubby') {
@@ -727,15 +734,15 @@ window.me0wberryPageLastEdited = Object.freeze({
         return;
       }
 
-      showGifypet(pet);
-
       if (isMobileViewport()) {
+        showGifypet(pet);
         openPanel('panel-gifypet');
         return;
       }
 
       closeTransientPanels({ keepGifypets: true, keepFidgets: true });
       panel.classList.add('open');
+      showGifypet(pet);
       bringToFront(panel);
       positionUtilityPanel(panel, {
         width: 370,
@@ -784,6 +791,7 @@ window.me0wberryPageLastEdited = Object.freeze({
         if (utilityKind && popoutUtility(utilityKind)) return;
         document.querySelectorAll('.panel').forEach(p => p.classList.remove('open'));
         panel.classList.add('open');
+        if (isGifypetPanel(panel)) loadActiveGifypet(panel);
         document.body.classList.add('mobile-panel');
         updateTaskbar();
         return;
@@ -809,6 +817,7 @@ window.me0wberryPageLastEdited = Object.freeze({
         }
       }
       panel.classList.add('open');
+      if (isGifypetPanel(panel)) loadActiveGifypet(panel);
       bringToFront(panel);
       updateTaskbar();
 
