@@ -22,6 +22,8 @@ The tool writes post HTML into `posts/<category>/`, updates the matching `index.
 
 Published posts use the site's shared reading-text scale through the generated `post.css` bundle. To change typography, edit `styles/05-typography.css` (shared sizes) or `styles/60-post.css` (post layout), then run `pnpm build` and `pnpm check`. Avoid inline font sizes in post content; ordinary paragraphs and lists already inherit the standard.
 
+Select **offer the sprite note on this post** to add the optional sticky-note launcher. It starts closed for new visitors. Unchecked posts do not load the sprite; no markup needs to be added to the post body.
+
 Image behavior:
 
 - Selected images become gallery images in `images/<category>/`.

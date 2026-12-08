@@ -165,4 +165,4 @@ function renderCollection(collection, root) {
   ].join('\n');
 }
 
-module.exports = { START, END, renderCollection, validateCollection };
+module.exports = { START, END, escapeHtml, isExpression, renderCollection, validateCollection };

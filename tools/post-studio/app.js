@@ -134,6 +134,7 @@ async function buildPayload(formData) {
     whereAt: formData.get('whereAt'),
     intoText: formData.get('intoText'),
     note: formData.get('note'),
+    spriteNote: formData.has('spriteNote'),
     images: files,
   };
 }

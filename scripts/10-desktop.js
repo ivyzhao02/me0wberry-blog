@@ -13,6 +13,7 @@
     };
     const utilityPopouts = new Map();
     const panelOpeners = new Map();
+    const taskbarWindows = new Map();
     const playerVisibilitySubscribers = new Set();
     let discordPopupOpener = null;
     let playerVisibility = null;
@@ -24,12 +25,14 @@
       'panel-lately': { label: 'now', icon: sitePath('/images/ui-icons/lately.png'), order: 20 },
       'panel-favs': { label: 'favs', icon: sitePath('/images/ui-icons/favs.png'), order: 30 },
       'panel-projects': { label: 'projects', icon: sitePath('/images/ui-icons/projects.png'), order: 35 },
+      'panel-fidgets': { label: 'fidgets', icon: sitePath('/images/ui-icons/gifypets.png'), order: 36 },
       'panel-games': { label: 'games', icon: sitePath('/images/ui-icons/games.png'), order: 40 },
       'panel-music': { label: 'music', icon: sitePath('/images/ui-icons/music.png'), order: 50 },
       'panel-food': { label: 'food', icon: sitePath('/images/ui-icons/food.png'), order: 60 },
       'panel-stubby': { label: 'stubby', icon: sitePath('/images/ui-icons/stubby.png'), order: 70 },
       'panel-beauty': { label: 'beauty', icon: sitePath('/images/ui-icons/beauty.png'), order: 80 },
       'panel-gifypet': { label: 'gifypets', icon: sitePath('/images/ui-icons/gifypets.png'), order: 90 },
+      'panel-cactus': { label: 'cactus', icon: sitePath('/images/ui-icons/stubby.png'), order: 100 },
       'panel-player': { label: 'player', icon: sitePath('/images/ui-icons/player.png'), order: 110 }
     };
 
@@ -165,6 +168,7 @@
         if (p.hasAttribute('data-static-panel')) return;
         if (isPersistentPanel(p)) return;
         if (p.classList.contains('is-pinned')) return;
+        if (options.keepFidgets && p.id === 'panel-fidgets') return;
         if (keepGifypets && isGifypetPanel(p)) return;
         p.classList.remove('open');
       });
@@ -242,7 +246,7 @@
 
       if (isMobileViewport()) {
         panel.classList.remove('open');
-        document.body.classList.remove('mobile-panel');
+        if (!document.querySelector('#panel-fidgets.open')) document.body.classList.remove('mobile-panel');
         updateTaskbar();
         return;
       }
@@ -366,7 +370,7 @@
         return;
       }
 
-      closeTransientPanels({ keepGifypets: true });
+      closeTransientPanels({ keepGifypets: true, keepFidgets: true });
       panel.classList.add('open');
       bringToFront(panel);
       positionUtilityPanel(panel, {
@@ -423,7 +427,7 @@
 
       // Close temporary panels before opening the new one.
       // The music player is the only desktop panel that stays persistent.
-      closeTransientPanels({ keepGifypets: isGifypetPanel(panel) });
+      closeTransientPanels({ keepGifypets: isGifypetPanel(panel) || id === 'panel-fidgets' });
 
       // Desktop: reset position for main content panels.
       if (!isPersistentPanel(panel)) {
@@ -518,26 +522,67 @@
         return;
       }
 
-      const openPanels = Array.from(document.querySelectorAll('.panel.open'))
+      const focused = document.activeElement?.closest('[data-taskbar-window]');
+      const focusedId = focused?.dataset.taskbarWindow;
+      const focusedClose = document.activeElement?.classList.contains('taskbar-window-close');
+      const openPanels = Array.from(document.querySelectorAll('.panel.open, #panel-player.open'))
         .filter(panel => TASKBAR_PANEL_META[panel.id])
-        .sort((a, b) => TASKBAR_PANEL_META[a.id].order - TASKBAR_PANEL_META[b.id].order);
+        .map(panel => ({ ...TASKBAR_PANEL_META[panel.id], id: panel.id,
+          activate: () => focusTaskbarPanel(panel.id), close: () => closeTaskbarPanel(panel) }));
+      const windows = [...openPanels, ...[...taskbarWindows.values()].filter(entry => entry.isOpen())]
+        .sort((a, b) => a.order - b.order);
 
-      openApps.replaceChildren(...openPanels.map(panel => {
-        const meta = TASKBAR_PANEL_META[panel.id];
+      openApps.replaceChildren(...windows.map(entry => {
+        const item = document.createElement('div');
+        item.className = 'taskbar-window-item';
+        item.dataset.taskbarWindow = entry.id;
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'taskbar-window';
-        button.title = meta.label;
-        button.addEventListener('click', () => focusTaskbarPanel(panel.id));
+        const minimized = entry.isMinimized?.();
+        button.title = minimized ? `restore ${entry.label}` : entry.label;
+        button.setAttribute('aria-label', button.title);
+        button.classList.toggle('is-minimized', !!minimized);
+        button.addEventListener('click', entry.activate);
         const icon = document.createElement('img');
         icon.className = 'taskbar-window-icon';
-        icon.src = meta.icon;
+        icon.src = entry.icon;
         icon.alt = '';
         icon.setAttribute('aria-hidden', 'true');
         button.appendChild(icon);
-        return button;
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'taskbar-window-close';
+        close.title = `close ${entry.label}`;
+        close.setAttribute('aria-label', close.title);
+        close.textContent = '\u00d7';
+        close.addEventListener('click', entry.close);
+        item.append(button, close);
+        return item;
       }));
+
+      if (focusedId) {
+        const item = [...openApps.children].find(child => child.dataset.taskbarWindow === focusedId);
+        (item?.querySelector(focusedClose ? '.taskbar-window-close' : '.taskbar-window')
+          || openApps.querySelector('.taskbar-window')
+          || document.querySelector('.taskbar-start'))?.focus({ preventScroll: true });
+      }
     }
+
+    function closeTaskbarPanel(panel) {
+      const kind = utilityKindForPanel(panel);
+      const popout = kind && clearUtilityPopout(kind);
+      if (popout && !popout.popup.closed) popout.popup.close();
+      if (kind) setUtilityPopoutState(kind, false);
+      if (kind === 'player') window.me0wberryPlayer?.pause();
+      closePanel(panel.id);
+    }
+
+    window.me0wberryRegisterTaskbarWindow = function(entry) {
+      taskbarWindows.set(entry.id, entry);
+      updateTaskbar();
+      return updateTaskbar;
+    };
 
     function openStubbyGifypet() {
       openGifypetPanel('stubby');

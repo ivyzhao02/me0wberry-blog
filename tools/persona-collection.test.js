@@ -61,6 +61,33 @@ test('all six mascot expressions are grouped as credited, transparent website ex
   }
 });
 
+test('the sprite note gets credited expression artwork from the same collection at either page depth', () => {
+  const { renderSprite } = require('./persona-sprite');
+  for (const [file, root] of [['index.html', ''], ['persona/index.html', '../'], ['posts/games/example.html', '../../']]) {
+    const html = renderSprite(published, file);
+    assert.match(html, /aria-expanded="false" data-sprite-launch/);
+    assert.match(html, /id="sprite-note" aria-labelledby="sprite-note-title" hidden/);
+    assert.match(html, /href="https:\/\/www.instagram.com\/kailynvrse".+aria-label="art by kailynvrse"/);
+    assert.doesNotMatch(html, /<img[^>]+me0wberry-expression|<iframe\b|drive\.google\.com/);
+    const expressions = published.works.filter((work) => work.kind === 'expression mascot');
+    assert.equal(expressions.length, 6);
+    for (const { image } of expressions) assert.ok(html.includes(root + image));
+  }
+  assert.throws(() => renderSprite(published, 'rights/index.html'), /not supported/);
+  assert.throws(() => renderSprite(fixture(), 'persona/index.html'), /square, consistently credited/);
+});
+
+test('Post Studio opts in per post and never enables the sprite from a truthy string', () => {
+  const { START, END } = require('./persona-sprite');
+  const { buildPostHtml } = require('./post-studio/post-generator');
+  const post = { category: 'games', title: 'draft', date: 'december 2026', content: 'article copy', images: [] };
+  assert.ok(!buildPostHtml(post).includes(START));
+  assert.ok(!buildPostHtml({ ...post, spriteNote: 'true' }).includes(START));
+  const enabled = buildPostHtml({ ...post, spriteNote: true });
+  assert.ok(enabled.includes(START + END));
+  assert.ok(enabled.includes('<p>article copy</p>'));
+});
+
 test('the reference sheet is an optimized, uncropped export without private image metadata', async () => {
   const sharp = require('sharp');
   const fs = require('node:fs');

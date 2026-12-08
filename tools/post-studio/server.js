@@ -281,6 +281,7 @@ async function createPost(payload) {
       images: galleryImages,
       previewImage: writtenPreview?.fileName || '',
       lately,
+      spriteNote: payload.spriteNote === true,
     });
 
     fs.mkdirSync(path.dirname(postAbsPath), { recursive: true });

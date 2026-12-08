@@ -2,6 +2,7 @@ const path = require('path');
 const { CATEGORY_IDS } = require('../site-config');
 const { GOOGLE_TAG_SNIPPET } = require('../google-tag');
 const { safeImageUrl, sanitizePostContent } = require('./content-safety');
+const { START: SPRITE_START, END: SPRITE_END } = require('../persona-sprite');
 
 const CATEGORIES = new Set(CATEGORY_IDS);
 const GALLERY_CATEGORIES = CATEGORIES;
@@ -176,7 +177,7 @@ function buildPlayerHtml() {
 }
 
 function buildPostHtml(post) {
-  const { category, title, date, content, imageUrl, images, previewImage, lately } = post;
+  const { category, title, date, content, imageUrl, images, previewImage, lately, spriteNote } = post;
   const safeTitle = escapeHtml(title);
   const safeCategory = escapeHtml(category === 'lately' ? 'now' : category);
   const safeDate = escapeHtml(date);
@@ -210,7 +211,7 @@ ${GOOGLE_TAG_SNIPPET}
   <div class="post-body">
     <div class="post-pixel-tag">/ ${safeCategory}</div>
     <h1 class="post-heading">${safeTitle}</h1>
-    <div class="post-date">${safeDate}</div>
+    <div class="post-date">${safeDate}</div>${spriteNote === true ? `\n    ${SPRITE_START}${SPRITE_END}` : ''}
     ${mainContent}
 ${mediaHtml ? `${mediaHtml}\n` : ''}    <div class="post-footer">
       <div class="post-footer-nav">

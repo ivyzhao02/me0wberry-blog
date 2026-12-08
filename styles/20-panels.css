@@ -1875,3 +1875,34 @@
   border-color: rgba(224,112,144,0.48);
   transform: translateY(-1px);
 }
+
+.fidgets-drawer { max-width: 780px; margin: 0 auto; }
+.fidgets-intro { max-width: 520px; margin: 4px 0 20px; color: var(--body); line-height: var(--leading-body); }
+.fidgets-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px; align-items: start; }
+.fidgets-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--theme-border, rgba(150,180,135,0.46));
+  border-radius: 16px;
+  background: var(--theme-surface-bg, linear-gradient(145deg, rgba(255,255,255,0.65), rgba(249,223,235,0.25)));
+  box-shadow: 0 6px 18px var(--theme-shadow, rgba(122,58,82,0.08));
+}
+.fidgets-card-top { display: flex; align-items: center; gap: 10px; }
+.fidgets-card-top img { flex: 0 0 auto; object-fit: contain; }
+.fidgets-label { color: var(--green-text); font: var(--font-micro)/1.8 var(--font-pixel); }
+.fidgets-card h2 { color: var(--heading); font: 700 var(--text-heading)/var(--leading-heading) var(--font-heading); }
+.fidgets-card a { color: var(--heading); }
+.fidgets-launch {
+  justify-self: start;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid var(--theme-border, #cfaebc);
+  border-radius: 10px;
+  background: var(--theme-control-bg, #fff8fa);
+  color: var(--heading);
+  font: 700 var(--text-small)/1.2 var(--font-body);
+  cursor: pointer;
+}
+.fidgets-card .sprite-launcher { margin: 0; }

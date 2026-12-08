@@ -913,9 +913,17 @@ async function run() {
     assert(await playerPanel.isVisible(), 'desktop player window did not come to the front');
     await playerPanel.locator('.panel-pin').click();
     assert(await playerPanel.locator('.panel-pin').getAttribute('aria-pressed') === 'true', 'player window did not pin');
-    await desktop.locator('#sidebar .nav-item').filter({ hasText: 'gifypets' }).click();
+    await desktop.locator('#sidebar [data-opens="panel-fidgets"]').click();
+    const fidgets = desktop.locator('#panel-fidgets');
+    assert(await fidgets.isVisible() && await desktop.locator('[data-taskbar-window="panel-fidgets"]').isVisible(), 'Fidgets did not take the desktop sidebar and taskbar spots');
+    await fidgets.locator('[data-sprite-launch]').click();
+    const desktopSpriteNote = desktop.locator('#sprite-note');
+    assert(await desktopSpriteNote.isVisible() && await desktop.locator('[data-taskbar-window="sprite-note"]').isVisible(), 'desktop Fidgets could not launch the sprite');
+    assert(await desktopSpriteNote.evaluate(note => note.getBoundingClientRect().right < document.getElementById('panel-fidgets').getBoundingClientRect().left), 'sprite covered the Fidgets drawer');
+    await desktopSpriteNote.locator('[data-sprite-close]').click();
+    await fidgets.locator('[data-opens="panel-gifypet"]').click();
     const gifypetsPanel = desktop.locator('#panel-gifypet');
-    assert(await gifypetsPanel.isVisible(), 'desktop Gifypets window did not open');
+    assert(await gifypetsPanel.isVisible() && await fidgets.isVisible(), 'GifyPets did not open alongside Fidgets');
     assert(await gifypetsPanel.locator('[data-gifypet-stage="stubby"]').isVisible(), 'Stubby GifyPet is not the default tab');
     await gifypetsPanel.locator('[data-gifypet-tab="stubby"]').focus();
     await gifypetsPanel.locator('[data-gifypet-tab="stubby"]').press('ArrowRight');
@@ -1055,15 +1063,23 @@ async function run() {
     assert(!await mobile.locator('.favs-keepsake-tray').isVisible(), 'mobile Favs layout showed its secondary keepsake tray');
     await checkCactusLinks(mobile);
     await mobile.locator('#mobile-back').click();
+    await mobile.locator('#sidebar [data-opens="panel-fidgets"]').click();
+    const mobileFidgets = mobile.locator('#panel-fidgets');
+    await mobileFidgets.locator('[data-sprite-launch]').click();
+    const hubSprite = mobileFidgets.locator('#sprite-note');
+    assert(await hubSprite.isVisible() && await hubSprite.evaluate(note => !note.classList.contains('is-floating')), 'mobile Fidgets did not open the sprite inline');
+    await hubSprite.locator('[data-sprite-close]').click();
     const [mobileGifypetsPopup] = await Promise.all([
       mobile.waitForEvent('popup'),
-      mobile.locator('#sidebar .nav-item').filter({ hasText: 'gifypets' }).click(),
+      mobileFidgets.locator('[data-opens="panel-gifypet"]').click(),
     ]);
     await mobileGifypetsPopup.waitForLoadState('domcontentloaded');
     assert(await mobileGifypetsPopup.locator('body.popout-page').count() === 1, 'mobile Gifypets page is not themed');
     assert(await mobileGifypetsPopup.locator('[data-popout-app="gifypets"]').isVisible(), 'mobile Gifypets content is not visible');
     await mobileGifypetsPopup.close();
     await mobile.waitForTimeout(500);
+    assert(await mobileFidgets.isVisible(), 'closing the mobile pet window did not return to Fidgets');
+    await mobile.locator('#mobile-back').click();
 
     const [mobilePlayerPopup] = await Promise.all([
       mobile.waitForEvent('popup'),
@@ -2282,6 +2298,20 @@ async function run() {
     );
     await mobilePost.close();
 
+    const spritePost = await openCheckedPage(browser, `${baseUrl}/posts/games/2026-12-03-its-deadlock-time.html`, { width: 1440, height: 900 });
+    await spritePost.locator('[data-sprite-launch]').click();
+    assert(await spritePost.locator('#sprite-note').evaluate(note => {
+      const box = note.getBoundingClientRect();
+      return box.width >= 176 && box.right < document.querySelector('.post-container').getBoundingClientRect().left;
+    }), 'post sprite is too small or covers the reading column');
+    const openPlayerEntry = spritePost.locator('[data-taskbar-window="panel-player"]');
+    assert(await openPlayerEntry.isVisible(), 'opted-in post taskbar did not list the player');
+    await openPlayerEntry.hover();
+    await openPlayerEntry.getByRole('button', { name: 'close player' }).click();
+    assert(await spritePost.locator('#panel-player').isHidden() && await openPlayerEntry.count() === 0, 'existing taskbar window did not close from its corner button');
+    assert(await spritePost.locator('[data-taskbar-window="sprite-note"]').isVisible(), 'closing the player also removed the sprite entry');
+    await spritePost.close();
+
     const info = await openCheckedPage(browser, `${baseUrl}/info/`, { width: 1440, height: 900 });
     assert(await info.locator('.info-companion-frame').isVisible(), 'wide Info layout did not show its reserved artwork frame');
     const infoCopyBox = await info.locator('.info-identity-card > div').nth(1).boundingBox();
@@ -2305,6 +2335,55 @@ async function run() {
       },
     );
     const persona = await openCheckedPage(browser, `${baseUrl}/persona/`, { width: 1440, height: 900 }, interceptInstagram);
+    const spriteLaunch = persona.locator('[data-sprite-launch]');
+    const sprite = persona.locator('#sprite-note');
+    const spriteTaskbar = persona.locator('[data-taskbar-window="sprite-note"]');
+    assert(await spriteLaunch.isVisible() && await sprite.isHidden(), 'sprite note did not start closed');
+    assert(await sprite.locator('img').count() === 0, 'sprite note loaded artwork before opt-in');
+    await spriteLaunch.click();
+    assert(await spriteTaskbar.isVisible(), 'open sprite note is missing from the taskbar');
+    assert(await sprite.evaluate((note) => {
+      const rect = note.getBoundingClientRect();
+      return rect.width >= 176 && Math.abs(rect.width - rect.height) < 1
+        && rect.right < document.querySelector('.persona-page-panel').getBoundingClientRect().left;
+    }), 'desktop sprite note is not square or covers the gallery');
+    for (let count = 0; count < 8; count++) {
+      const previous = await sprite.locator('img').getAttribute('src');
+      await sprite.locator('[data-sprite-shuffle]').click();
+      assert(previous !== await sprite.locator('img').getAttribute('src'), 'sprite shuffle repeated the current expression');
+    }
+    const oldBox = await sprite.boundingBox();
+    const grip = await sprite.locator('[data-sprite-grip]').boundingBox();
+    await persona.mouse.move(grip.x + 15, grip.y + 5);
+    await persona.mouse.down();
+    await persona.mouse.move(grip.x + 44, grip.y + 78, { steps: 5 });
+    await persona.mouse.up();
+    assert((await sprite.boundingBox()).y > oldBox.y + 30, 'sprite note did not drag by its title');
+    const gripControl = sprite.locator('[data-sprite-grip]');
+    await gripControl.press('Home');
+    assert(Math.abs((await sprite.boundingBox()).y - oldBox.y) < 2, 'keyboard did not reset sprite-note position');
+    const handle = sprite.locator('[data-sprite-resize]');
+    const handleBox = await handle.boundingBox();
+    await persona.mouse.move(handleBox.x + 8, handleBox.y + 8);
+    await persona.mouse.down();
+    await persona.mouse.move(handleBox.x + 36, handleBox.y + 35, { steps: 5 });
+    await persona.mouse.up();
+    const larger = await sprite.boundingBox();
+    assert(larger.width > oldBox.width + 10 && Math.abs(larger.width - larger.height) < 1, 'desktop corner resize did not preserve the square');
+    await handle.press('Home');
+    assert(Math.abs((await sprite.boundingBox()).width - oldBox.width) < 2, 'keyboard did not reset sprite-note size');
+    await sprite.locator('[data-sprite-minimize]').click();
+    assert(await sprite.isHidden() && await spriteTaskbar.isVisible(), 'minimize did not keep a taskbar entry');
+    await spriteTaskbar.getByRole('button', { name: 'restore sprite note' }).click();
+    await sprite.waitFor({ state: 'visible' });
+    await persona.reload({ waitUntil: 'domcontentloaded' });
+    await sprite.waitFor({ state: 'visible' });
+    await spriteTaskbar.hover();
+    await spriteTaskbar.getByRole('button', { name: 'close sprite note' }).click();
+    assert(await sprite.isHidden() && await spriteTaskbar.count() === 0, 'taskbar close did not fully close the sprite');
+    await persona.reload({ waitUntil: 'domcontentloaded' });
+    await spriteLaunch.waitFor({ state: 'visible' });
+    assert(await sprite.isHidden(), 'sprite note did not remember being closed');
     assert(
       await persona.locator('.persona-page-panel').evaluate((element) => getComputedStyle(element).position === 'relative'),
       'persona panel is still using floating-window sizing',
@@ -2365,6 +2444,13 @@ async function run() {
     await persona.close();
 
     const mobilePersona = await openCheckedPage(browser, `${baseUrl}/persona/`, { width: 390, height: 844 }, interceptInstagram);
+    await mobilePersona.locator('[data-sprite-launch]').click();
+    const mobileSprite = mobilePersona.locator('[data-sprite-host] #sprite-note');
+    assert(await mobileSprite.evaluate((element) => !element.classList.contains('is-floating') && element.getBoundingClientRect().right <= innerWidth), 'mobile sprite did not stay inline');
+    await mobileSprite.locator('[data-sprite-minimize]').click();
+    assert(await mobileSprite.isHidden() && (await mobilePersona.locator('[data-sprite-launch]').textContent()).includes('restore'), 'mobile sprite cannot restore without the taskbar');
+    await mobilePersona.locator('[data-sprite-launch]').click();
+    await mobileSprite.locator('[data-sprite-close]').click();
     const mobileExpression = mobilePersona.locator('.persona-expression-list img').first();
     await mobileExpression.scrollIntoViewIfNeeded();
     assert(await mobileExpression.evaluate(async (image) => {

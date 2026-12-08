@@ -5,6 +5,7 @@ const { createHash } = require('crypto');
 const { ARCHIVE_CATEGORIES, CATEGORY_IDS, PAGE_LAST_EDITED } = require('./site-config');
 const { tagPublicHtmlFiles, listPublicHtmlFiles } = require('./google-tag');
 const personaCollection = require('./persona-collection');
+const personaSprite = require('./persona-sprite');
 const giftShelf = require('./gift-shelf');
 const { securePublicHtml, ROBOTS_TXT } = require('./site-security');
 const { versionAssetLinks } = require('./public-assets');
@@ -17,6 +18,7 @@ const STYLE_SOURCES = [
   'styles/05-typography.css',
   'styles/00-welcome.css',
   'styles/10-shell.css',
+  'styles/12-taskbar.css',
   'styles/20-panels.css',
   'styles/30-now.css',
   'styles/40-secondary-pages.css',
@@ -410,7 +412,7 @@ function buildSiteData({ write = true } = {}) {
     },
     {
       file: 'post.css',
-      contents: buildSourceBundle(['styles/05-typography.css', 'styles/60-post.css'], 'post stylesheet'),
+      contents: buildSourceBundle(['styles/05-typography.css', 'styles/12-taskbar.css', 'styles/60-post.css'], 'post stylesheet'),
     },
     {
       file: 'script.js',
@@ -458,7 +460,7 @@ function buildSiteData({ write = true } = {}) {
 
   outputs.push({ file: 'robots.txt', contents: ROBOTS_TXT });
   // Keep a new browser policy from being paired with a cached pre-refactor bundle.
-  const versionedAssets = new Map(['script.js', 'style.css', 'post.css', 'shrines/shrines.css', 'shrines/stuffies/stuffies.css', 'archive/search.js', 'archive/archive-list.js'].map((file) => {
+  const versionedAssets = new Map(['script.js', 'style.css', 'post.css', 'persona/companion.css', 'persona/companion.js', 'shrines/shrines.css', 'shrines/stuffies/stuffies.css', 'archive/search.js', 'archive/archive-list.js'].map((file) => {
     const contents = outputs.find((output) => output.file === file)?.contents || fs.readFileSync(path.join(ROOT, file), 'utf8');
     return [file, createHash('sha256').update(contents.replace(/\r\n?/g, '\n')).digest('hex').slice(0, 12)];
   }));
@@ -466,7 +468,10 @@ function buildSiteData({ write = true } = {}) {
   for (const filePath of listPublicHtmlFiles(ROOT)) {
     const file = path.relative(ROOT, filePath).split(path.sep).join('/');
     const generated = generatedHtml.get(file);
-    const source = generated ? generated.contents : fs.readFileSync(filePath, 'utf8');
+    let source = generated ? generated.contents : fs.readFileSync(filePath, 'utf8');
+    if (source.includes(personaSprite.START) || source.includes(personaSprite.END)) {
+      source = replaceMarkedContent(source, personaSprite.START, personaSprite.END, personaSprite.renderSprite(personaData, file), file);
+    }
     const contents = securePublicHtml(versionAssetLinks(linkCopyrightNotice(source, file), file, versionedAssets), file);
     if (generated) generated.contents = contents;
     else outputs.push({ file, contents });

@@ -87,6 +87,11 @@
         url.searchParams.delete('cactus');
         history.replaceState(null, '', url.href);
       }
+      if (url.searchParams.get('fidgets') === '1') {
+        openPanel('panel-fidgets');
+        url.searchParams.delete('fidgets');
+        history.replaceState(null, '', url.href);
+      }
     });
 
     // The player defaults open, but an explicit close remains in effect for this browser session.
