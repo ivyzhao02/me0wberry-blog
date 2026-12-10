@@ -646,6 +646,99 @@
       initDiscordDialog();
     });
 
+    (function initGifypetDrag() {
+      const panel = document.getElementById('panel-gifypet');
+      const grip = panel?.querySelector('.gifypet-grip');
+      const workspace = panel?.closest('#main');
+      const taskbar = document.getElementById('bottom-taskbar');
+      if (!grip || !workspace) return;
+
+      const inset = 12;
+      const nudge = 12;
+      let drag;
+      let frame = null;
+
+      function geometry() {
+        const rect = panel.getBoundingClientRect();
+        const bounds = workspace.getBoundingClientRect();
+        const bottom = Math.min(bounds.bottom, taskbar?.getBoundingClientRect().top ?? bounds.bottom);
+        return {
+          left: rect.left - bounds.left,
+          top: rect.top - bounds.top,
+          maxLeft: Math.max(inset, bounds.width - rect.width - inset),
+          maxTop: Math.max(inset, bottom - bounds.top - rect.height - inset),
+        };
+      }
+
+      function clamp(value, max) {
+        return Math.min(Math.max(value, inset), max);
+      }
+
+      function place(left, top) {
+        panel.style.left = `${left}px`;
+        panel.style.top = `${top}px`;
+      }
+
+      function finishDrag() {
+        if (!drag) return;
+        if (frame !== null) cancelAnimationFrame(frame);
+        frame = null;
+        place(drag.left, drag.top);
+        panel.style.transform = '';
+        panel.classList.remove('is-dragging');
+        const { id } = drag;
+        drag = undefined;
+        if (grip.hasPointerCapture(id)) grip.releasePointerCapture(id);
+      }
+
+      grip.addEventListener('pointerdown', event => {
+        if (drag || isMobileViewport() || !event.isPrimary || event.button !== 0) return;
+        const start = geometry();
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start, left: start.left, top: start.top };
+        event.preventDefault();
+        grip.focus({ preventScroll: true });
+        grip.setPointerCapture(event.pointerId);
+        bringToFront(panel);
+        panel.classList.add('is-dragging');
+      });
+      grip.addEventListener('pointermove', event => {
+        if (drag?.id !== event.pointerId) return;
+        const { start } = drag;
+        drag.left = clamp(start.left + event.clientX - drag.x, start.maxLeft);
+        drag.top = clamp(start.top + event.clientY - drag.y, start.maxTop);
+        if (frame !== null) return;
+        // Keep layout and the live iframe in place; commit the coordinates on drop.
+        frame = requestAnimationFrame(() => {
+          frame = null;
+          panel.style.transform = `translate3d(${drag.left - start.left}px, ${drag.top - start.top}px, 0)`;
+        });
+      });
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        grip.addEventListener(type, event => {
+          if (drag?.id === event.pointerId) finishDrag();
+        });
+      }
+      window.addEventListener('blur', finishDrag);
+      window.addEventListener('resize', () => {
+        finishDrag();
+        if (isMobileViewport() || !panel.classList.contains('open')) return;
+        const bounds = geometry();
+        place(clamp(bounds.left, bounds.maxLeft), clamp(bounds.top, bounds.maxTop));
+      });
+      grip.addEventListener('keydown', event => {
+        if (drag || isMobileViewport() || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
+        event.preventDefault();
+        if (event.key === 'Home') {
+          positionUtilityPanel(panel, UTILITY_POPOUT_META.gifypets);
+        }
+        const bounds = geometry();
+        const dx = event.key === 'ArrowLeft' ? -nudge : event.key === 'ArrowRight' ? nudge : 0;
+        const dy = event.key === 'ArrowUp' ? -nudge : event.key === 'ArrowDown' ? nudge : 0;
+        bringToFront(panel);
+        place(clamp(bounds.left + dx, bounds.maxLeft), clamp(bounds.top + dy, bounds.maxTop));
+      });
+    })();
+
     // ── Drag (from reference) ──
     (function() {
       let dragging = null, ox = 0, oy = 0, dragFrame = null;
@@ -656,7 +749,7 @@
         if (isMobileViewport()) return;
 
         const panel = tb.closest('.panel');
-        if (panel.classList.contains('panel-fullsize')) return;
+        if (isGifypetPanel(panel) || panel.classList.contains('panel-fullsize')) return;
         if (getComputedStyle(panel).position === 'relative') return;
         bringToFront(panel);
         dragging = panel;

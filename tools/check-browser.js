@@ -933,6 +933,22 @@ async function run() {
     const desktopSpriteNote = desktop.locator('#sprite-note');
     assert(await desktopSpriteNote.isVisible() && await desktop.locator('[data-taskbar-window="sprite-note"]').isVisible(), 'desktop Fidgets could not launch the sprite');
     assert(await desktopSpriteNote.evaluate(note => note.getBoundingClientRect().right < document.getElementById('panel-fidgets').getBoundingClientRect().left), 'sprite covered the Fidgets drawer');
+    const wideSpriteStart = await desktopSpriteNote.boundingBox();
+    const wideSpriteGrip = desktopSpriteNote.locator('[data-sprite-grip]');
+    const wideSpriteHandle = await wideSpriteGrip.boundingBox();
+    await desktop.mouse.move(wideSpriteHandle.x + 15, wideSpriteHandle.y + 8);
+    await desktop.mouse.down();
+    await desktop.mouse.move(1438, 898, { steps: 8 });
+    await desktop.waitForFunction(() => document.getElementById('sprite-note').style.transform.startsWith('translate3d'));
+    assert(Math.abs(await desktopSpriteNote.evaluate(note => parseFloat(note.style.left)) - wideSpriteStart.x) < 1,
+      'desktop sprite rewrote its layout position during a drag');
+    await desktop.mouse.up();
+    const wideSpriteEnd = await desktopSpriteNote.boundingBox();
+    assert(wideSpriteEnd.x > wideSpriteStart.x + 320 && wideSpriteEnd.x + wideSpriteEnd.width <= 1440
+      && wideSpriteEnd.y + wideSpriteEnd.height <= (await desktop.locator('#bottom-taskbar').boundingBox()).y,
+    'wide Fidgets sprite could not leave its starting rail or escaped the workspace');
+    await wideSpriteGrip.press('Home');
+    assert(Math.abs((await desktopSpriteNote.boundingBox()).x - wideSpriteStart.x) < 1, 'wide Fidgets sprite did not reset');
     await desktopSpriteNote.locator('[data-sprite-close]').click();
     assert(desktopPetRequests.length === 0, 'desktop loaded GifyPets before the pets window opened');
     await Promise.all([
@@ -950,6 +966,45 @@ async function run() {
     ]);
     assert(await gifypetsPanel.locator('[data-gifypet-stage="cactus"]').isVisible(), 'Cactus GifyPet tab did not open');
     assert(await gifypetsPanel.locator('[data-gifypet-tab="cactus"]').getAttribute('aria-selected') === 'true', 'GifyPet arrow-key selection did not update tab state');
+    const petGrip = gifypetsPanel.locator('.gifypet-grip');
+    const initialPetBounds = await gifypetsPanel.boundingBox();
+    await petGrip.press('ArrowRight');
+    assert(Math.abs((await gifypetsPanel.boundingBox()).x - initialPetBounds.x - 12) < 1, 'GifyPets title grip did not nudge the window');
+    await petGrip.press('Home');
+    assert(Math.abs((await gifypetsPanel.boundingBox()).x - initialPetBounds.x) < 1, 'GifyPets title grip did not reset the window');
+    const tab = await gifypetsPanel.locator('[data-gifypet-tab="cactus"]').boundingBox();
+    await desktop.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+    await desktop.mouse.down();
+    await desktop.mouse.move(tab.x - 26, tab.y - 40, { steps: 4 });
+    await desktop.mouse.up();
+    assert(Math.abs((await gifypetsPanel.boundingBox()).x - initialPetBounds.x) < 1, 'GifyPets started dragging outside its title grip');
+
+    const petGripBounds = await petGrip.boundingBox();
+    const leftBeforeDrag = await gifypetsPanel.evaluate(panel => panel.style.left);
+    await desktop.mouse.move(petGripBounds.x + petGripBounds.width / 2, petGripBounds.y + petGripBounds.height / 2);
+    await desktop.mouse.down();
+    assert(await gifypetsPanel.locator('[data-gifypet-stage="cactus"] iframe').evaluate(frame => getComputedStyle(frame).pointerEvents) === 'none',
+      'GifyPets did not shield its live frame while dragging');
+    // Cross the iframe while dragging, then overshoot the workspace edges.
+    await desktop.mouse.move(petGripBounds.x + petGripBounds.width / 2 + 55, petGripBounds.y + 110, { steps: 4 });
+    await desktop.waitForFunction(() => {
+      const panel = document.getElementById('panel-gifypet');
+      return panel.style.transform.startsWith('translate3d');
+    });
+    assert(await gifypetsPanel.evaluate(panel => panel.style.left) === leftBeforeDrag, 'GifyPets rewrote its layout position during a drag');
+    await desktop.mouse.move(1438, 898, { steps: 4 });
+    await desktop.mouse.up();
+    const droppedPetBounds = await gifypetsPanel.boundingBox();
+    const dockBounds = await desktop.locator('#bottom-taskbar').boundingBox();
+    assert(droppedPetBounds.x > initialPetBounds.x + 50 && droppedPetBounds.x + droppedPetBounds.width <= 1440
+      && droppedPetBounds.y + droppedPetBounds.height <= dockBounds.y,
+    'GifyPets lost the drag over its frame or moved outside the workspace');
+    await desktop.mouse.move(800, 260);
+    assert(await gifypetsPanel.evaluate(panel => !panel.classList.contains('is-dragging') && !panel.style.transform)
+      && await gifypetsPanel.locator('[data-gifypet-stage="cactus"] iframe').evaluate(frame => getComputedStyle(frame).pointerEvents) !== 'none',
+    'GifyPets did not release its frame after the drag');
+    assert(desktopPetRequests.join(',') === 'Stubby,Cactus', 'dragging GifyPets reloaded a live pet frame');
+    await petGrip.press('Home');
     await gifypetsPanel.locator('.panel-pin').click();
     assert(await gifypetsPanel.locator('.panel-pin').getAttribute('aria-pressed') === 'true', 'Gifypets window did not pin');
     await desktop.locator('#sidebar [data-opens="panel-games"]').click();
@@ -1122,6 +1177,7 @@ async function run() {
       blockedPetPopup.locator('#panel-fidgets [data-opens="panel-gifypet"]').click(),
     ]);
     assert(await blockedPetPopup.locator('#panel-gifypet').isVisible()
+      && !await blockedPetPopup.locator('.gifypet-grip').isVisible()
       && await blockedPetPopup.locator('[data-gifypet-stage="cactus"] iframe[src]').count() === 0,
     'blocked mobile popup did not fall back to the inline active pet');
     await blockedPetPopup.close();
@@ -2708,7 +2764,7 @@ async function run() {
     const directFile = await openCheckedPage(
       browser,
       `${pathToFileURL(path.join(ROOT, 'index.html')).href}?entered=1`,
-      { width: 1280, height: 900 },
+      { width: 1024, height: 768 },
     );
     await directFile.waitForTimeout(150);
     assert(await directFile.locator('#posts-games li').count() > 0, 'direct-file homepage did not load bundled post data');
@@ -2717,6 +2773,21 @@ async function run() {
       directPostHref.startsWith('file:') && !directPostHref.includes('undefined'),
       'direct-file homepage generated an invalid post link',
     );
+    await directFile.locator('#sidebar [data-opens="panel-fidgets"]').click();
+    await directFile.locator('#panel-fidgets [data-sprite-launch]').click();
+    const compactSprite = directFile.locator('#sprite-note.is-floating');
+    const compactStart = await compactSprite.boundingBox();
+    const compactGrip = await compactSprite.locator('[data-sprite-grip]').boundingBox();
+    await directFile.mouse.move(compactGrip.x + 15, compactGrip.y + 8);
+    await directFile.mouse.down();
+    await directFile.mouse.move(compactGrip.x + 240, compactGrip.y - 96, { steps: 8 });
+    await directFile.mouse.up();
+    const compactEnd = await compactSprite.boundingBox();
+    assert(compactEnd.x > compactStart.x + 180 && compactEnd.y < compactStart.y - 65
+      && Math.abs(compactEnd.width - compactEnd.height) < 1, 'compact direct-file Fidgets sprite did not float and move as a square');
+    await compactSprite.locator('[data-sprite-minimize]').click();
+    await directFile.locator('[data-taskbar-window="sprite-note"]').getByRole('button', { name: 'restore sprite note' }).click();
+    assert(Math.abs((await compactSprite.boundingBox()).x - compactEnd.x) < 1, 'compact Fidgets sprite lost its position after taskbar restore');
     await directFile.close();
 
     const staticArchive = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });

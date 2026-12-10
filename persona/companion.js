@@ -12,7 +12,8 @@
   const grip = note.querySelector('[data-sprite-grip]');
   const resize = note.querySelector('[data-sprite-resize]');
   const status = note.querySelector('[data-sprite-state]');
-  const viewport = matchMedia('(min-width: 1260px) and (min-height: 420px)');
+  const railViewport = matchMedia('(min-width: 1260px) and (min-height: 420px)');
+  const viewport = hub ? matchMedia('(min-width: 769px) and (min-height: 320px)') : railViewport;
   const storageKey = 'me0wberry_sprite_note_v1';
   const id = 'sprite-note';
   const defaultSize = 224;
@@ -29,6 +30,7 @@
   let index = 0;
   let image;
   let drag;
+  let frame = null;
 
   if (post && !document.getElementById('bottom-taskbar')) {
     const dock = document.createElement('nav');
@@ -76,12 +78,18 @@
     status.textContent = `${art[index].title} expression`;
   }
 
-  function rail() {
-    const inset = post ? document.body : document.getElementById('main');
-    const origin = post ? 0 : inset.getBoundingClientRect().left;
-    const width = parseFloat(getComputedStyle(inset).getPropertyValue('--sprite-rail-width'));
-    const top = (document.getElementById('topbar')?.getBoundingClientRect().bottom || 0) + 16;
-    return { left: origin + 12, top, right: origin + width - 12, bottom: innerHeight - 56 };
+  function movementBounds() {
+    const workspace = post ? document.body : document.getElementById('main');
+    const rect = workspace.getBoundingClientRect();
+    const width = hub ? rect.width : parseFloat(getComputedStyle(workspace).getPropertyValue('--sprite-rail-width'));
+    const taskbar = document.getElementById('bottom-taskbar');
+    const bottom = taskbar?.getBoundingClientRect().top || innerHeight;
+    return {
+      left: rect.left + 12,
+      right: rect.left + width - 12,
+      top: (document.getElementById('topbar')?.getBoundingClientRect().bottom || 0) + 16,
+      bottom: bottom - 12,
+    };
   }
 
   function position() {
@@ -89,7 +97,7 @@
     const nextParent = floating ? document.body : launcher;
     if (note.parentNode !== nextParent) nextParent.append(note);
     note.classList.toggle('is-floating', floating);
-    if (floating) document.body.dataset.spriteRail = launcher.dataset.spriteHost;
+    if (floating && railViewport.matches) document.body.dataset.spriteRail = launcher.dataset.spriteHost;
     else delete document.body.dataset.spriteRail;
     grip.tabIndex = floating ? 0 : -1;
 
@@ -97,11 +105,12 @@
       note.style.setProperty('--sprite-size', `${size}px`);
       return;
     }
-    const bounds = rail();
+    const bounds = movementBounds();
     const available = Math.min(bounds.right - bounds.left, bounds.bottom - bounds.top, maxSize);
     const displayed = Math.min(size, available);
     const left = clamp(x ?? bounds.left, bounds.left, bounds.right - displayed);
-    const top = clamp(y ?? bounds.top, bounds.top, bounds.bottom - displayed);
+    const defaultTop = hub && !railViewport.matches ? bounds.bottom - displayed : bounds.top;
+    const top = clamp(y ?? defaultTop, bounds.top, bounds.bottom - displayed);
     note.style.setProperty('--sprite-size', `${displayed}px`);
     note.style.left = `${left}px`;
     note.style.top = `${top}px`;
@@ -129,6 +138,7 @@
   }
 
   function changeState(next, focus) {
+    finishDrag();
     if (next === 'open' && hub && !viewport.matches && !hub.classList.contains('open')) window.openPanel?.(hub.id);
     state = next;
     sync();
@@ -162,12 +172,35 @@
     position();
   }
 
+  function finishDrag() {
+    if (!drag) return;
+    const { handle, id, resizing, left, top } = drag;
+    drag = undefined;
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id);
+    if (resizing) {
+      store();
+    } else {
+      x = left;
+      y = top;
+      note.style.transform = '';
+      note.classList.remove('is-dragging');
+      position();
+    }
+  }
+
   function bindPointer(handle, resizing) {
     handle.addEventListener('pointerdown', (event) => {
-      if (!event.isPrimary || event.button !== 0 || (!resizing && !viewport.matches)) return;
+      if (drag || !event.isPrimary || event.button !== 0 || (!resizing && !note.classList.contains('is-floating'))) return;
       const rect = note.getBoundingClientRect();
-      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, size: rect.width };
+      drag = {
+        handle, resizing, id: event.pointerId, x: event.clientX, y: event.clientY,
+        startLeft: rect.left, startTop: rect.top, left: rect.left, top: rect.top, size: rect.width,
+        bounds: resizing ? null : movementBounds(),
+      };
       handle.setPointerCapture(event.pointerId);
+      if (!resizing) note.classList.add('is-dragging');
     });
     handle.addEventListener('pointermove', (event) => {
       if (drag?.id !== event.pointerId) return;
@@ -176,25 +209,30 @@
       if (resizing) {
         setSize(drag.size + (Math.abs(dx) > Math.abs(dy) ? dx : dy));
       } else {
-        const bounds = rail();
-        x = clamp(drag.left + dx, bounds.left, bounds.right - note.offsetWidth);
-        y = clamp(drag.top + dy, bounds.top, bounds.bottom - note.offsetHeight);
-        position();
+        const { bounds, size, startLeft, startTop } = drag;
+        drag.left = clamp(startLeft + dx, bounds.left, bounds.right - size);
+        drag.top = clamp(startTop + dy, bounds.top, bounds.bottom - size);
+        if (frame !== null) return;
+        frame = requestAnimationFrame(() => {
+          frame = null;
+          note.style.transform = `translate3d(${drag.left - startLeft}px, ${drag.top - startTop}px, 0)`;
+        });
       }
     });
-    handle.addEventListener('lostpointercapture', () => {
-      if (drag && resizing) store();
-      drag = undefined;
-    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      handle.addEventListener(type, (event) => {
+        if (drag?.handle === handle && drag.id === event.pointerId) finishDrag();
+      });
+    }
   }
 
   grip.addEventListener('keydown', (event) => {
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
+    if (drag || !note.classList.contains('is-floating') || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
     event.preventDefault();
     if (event.key === 'Home') x = y = undefined;
     else {
       const rect = note.getBoundingClientRect();
-      const bounds = rail();
+      const bounds = movementBounds();
       x = clamp(rect.left + (event.key === 'ArrowLeft' ? -12 : event.key === 'ArrowRight' ? 12 : 0), bounds.left, bounds.right - rect.width);
       y = clamp(rect.top + (event.key === 'ArrowUp' ? -12 : event.key === 'ArrowDown' ? 12 : 0), bounds.top, bounds.bottom - rect.height);
     }
@@ -209,7 +247,11 @@
   });
   bindPointer(grip, false);
   bindPointer(resize, true);
-  window.addEventListener('resize', position);
+  window.addEventListener('blur', finishDrag);
+  window.addEventListener('resize', () => {
+    finishDrag();
+    position();
+  });
   launcher.hidden = false;
   sync();
 })();
